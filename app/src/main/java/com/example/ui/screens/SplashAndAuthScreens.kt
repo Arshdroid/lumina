@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -27,10 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,9 +45,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -58,11 +57,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.firebase.attemptAutoSignIn
 import com.example.firebase.onGoogleSignInClicked
+import com.example.ui.theme.LuminaVioletAccent
 
 @Composable
 fun SplashScreen(
@@ -71,30 +73,23 @@ fun SplashScreen(
     val infiniteTransition = rememberInfiniteTransition(label = "splashPulse")
     val pulse by infiniteTransition.animateFloat(
         initialValue = 0.96f,
-        targetValue = 1.05f,
+        targetValue = 1.04f,
         animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
+            animation = tween(850, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "scale"
     )
 
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(950)
+        kotlinx.coroutines.delay(900)
         onFinished()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                    )
-                )
-            ),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -103,18 +98,17 @@ fun SplashScreen(
         ) {
             Surface(
                 modifier = Modifier
-                    .size(88.dp)
+                    .size(84.dp)
                     .scale(pulse),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                tonalElevation = 4.dp
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Filled.FaceRetouchingNatural,
                         contentDescription = "Lumina logo",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(44.dp)
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(38.dp)
                     )
                 }
             }
@@ -124,9 +118,9 @@ fun SplashScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = "FACE-MATCHED EVENT PHOTOGRAPHY",
+                text = "AI EVENT PHOTO FINDER",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = LuminaVioletAccent
             )
         }
     }
@@ -159,11 +153,12 @@ fun AuthScreen(
         )
     }
 
+    val bgColor = MaterialTheme.colorScheme.background
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
+            .background(bgColor)
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center
     ) {
@@ -171,119 +166,114 @@ fun AuthScreen(
             modifier = Modifier
                 .widthIn(max = 520.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            // Top diagonal bento collage matching reference image
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(420.dp)
+                    .clipToBounds()
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                val tileSize = (maxWidth * 0.56f).coerceIn(170.dp, 240.dp)
+                val gap = 12.dp
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            rotationZ = -42f
+                            scaleX = 1.18f
+                            scaleY = 1.18f
+                            translationY = -36f
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Filled.CameraAlt,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Lumina",
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.secondaryContainer
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(gap),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = "AI PHOTO FINDER",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            CollageTile(R.drawable.img_event_gala, tileSize)
+                            CollageTile(R.drawable.img_event_concert, tileSize)
+                            CollageTile(R.drawable.img_scan_illustration, tileSize)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            CollageTile(R.drawable.img_scan_illustration, tileSize)
+                            CollageTile(R.drawable.img_event_wedding, tileSize)
+                            CollageTile(R.drawable.img_event_gala, tileSize)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            CollageTile(R.drawable.img_event_concert, tileSize)
+                            CollageTile(R.drawable.img_scan_illustration, tileSize)
+                            CollageTile(R.drawable.img_event_wedding, tileSize)
+                        }
                     }
                 }
 
-                Image(
-                    painter = painterResource(id = R.drawable.img_scan_illustration),
-                    contentDescription = "Facial recognition gallery preview",
+                // Soft vertical fade seamlessly dissolving collage into crisp white bottom canvas
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(210.dp)
-                        .clip(RoundedCornerShape(24.dp)),
-                    contentScale = ContentScale.Crop
+                        .height(165.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    bgColor.copy(alpha = 0.72f),
+                                    bgColor
+                                )
+                            )
+                        )
                 )
-
-                Text(
-                    text = "Every moment you were part of, found in seconds.",
-                    style = MaterialTheme.typography.headlineLarge,
-                    textAlign = TextAlign.Start,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    text = "Photographers upload entire event galleries. Visitors scan a QR code and snap one selfie to collect every photo they appear in.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    FeatureHighlightRow(
-                        icon = Icons.Filled.FaceRetouchingNatural,
-                        title = "AI Facial Matching",
-                        subtitle = "Handles different lighting, angles, smiles, and group shots."
-                    )
-                    FeatureHighlightRow(
-                        icon = Icons.Filled.QrCode2,
-                        title = "Instant Event QR Access",
-                        subtitle = "Open wedding, concert, or gala galleries via QR or event code."
-                    )
-                    FeatureHighlightRow(
-                        icon = Icons.Filled.Lock,
-                        title = "Privacy-First Biometrics",
-                        subtitle = "Explicit consent, zero public embeddings, and one-tap data deletion."
-                    )
-                }
             }
 
+            // Bottom centered editorial copy + obsidian pill CTA
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 28.dp)
+                    .padding(top = 8.dp, bottom = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                Text(
+                    text = "Welcome to\nLumina",
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 33.sp,
+                        lineHeight = 38.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = "Your go-to destination for AI face-matched, fast, and effortless event photo discovery",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+
                 if (errorMessage != null) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = errorMessage!!,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier.padding(12.dp)
                         )
                     }
                 }
+
+                Spacer(Modifier.height(6.dp))
 
                 Button(
                     onClick = {
@@ -307,19 +297,19 @@ fun AuthScreen(
                         )
                     },
                     enabled = !isLoading && !isCheckingAutoSignIn,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(58.dp)
                         .testTag("google_sign_in_button")
                 ) {
                     if (isLoading || isCheckingAutoSignIn) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(20.dp),
                             color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp
                         )
@@ -342,44 +332,20 @@ fun AuthScreen(
 }
 
 @Composable
-private fun FeatureHighlightRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String
-) {
+private fun CollageTile(resId: Int, size: Dp) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.size(size)
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(text = title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Image(
+            painter = painterResource(id = resId),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(26.dp))
+        )
     }
 }

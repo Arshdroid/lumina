@@ -15,6 +15,7 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,12 +47,12 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -81,6 +82,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.model.PhotoEvent
 import com.example.model.UserProfile
 import com.example.ui.theme.LuminaSuccess
+import com.example.ui.theme.LuminaVioletAccent
 import com.example.util.ImageStorageUtils
 import com.example.viewmodel.FaceScanState
 import com.google.mlkit.vision.face.FaceDetection
@@ -161,25 +163,25 @@ fun FaceScanScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Surface(
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        modifier = Modifier.size(52.dp)
+                        modifier = Modifier.size(54.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Filled.Shield,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
+                                tint = LuminaVioletAccent,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -196,30 +198,40 @@ fun FaceScanScreen(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text("Auto-delete selfie after match", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                "Recommended for maximum privacy",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Auto-delete selfie after match", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Recommended for maximum privacy",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = autoDeleteSelfie,
+                                onCheckedChange = { autoDeleteSelfie = it }
                             )
                         }
-                        Switch(
-                            checked = autoDeleteSelfie,
-                            onCheckedChange = { autoDeleteSelfie = it }
-                        )
                     }
                     Button(
                         onClick = { onGrantConsent(autoDeleteSelfie) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(54.dp)
                             .testTag("consent_accept_button")
                     ) {
                         Text("I Consent & Continue", fontWeight = FontWeight.SemiBold)
@@ -235,16 +247,23 @@ fun FaceScanScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Face Scanner", style = MaterialTheme.typography.headlineLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = "AI FACE MATCHING",
+                style = MaterialTheme.typography.labelSmall,
+                color = LuminaVioletAccent
+            )
+            Text("Face Scanner", style = MaterialTheme.typography.headlineLarge)
+        }
 
-        // Event Target Selector
+        // Event Target Selector Pill Row
         if (events.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Scanning gallery:",
+                    text = "Select gallery to scan:",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -253,18 +272,37 @@ fun FaceScanScreen(
                     contentPadding = PaddingValues(end = 8.dp)
                 ) {
                     items(events, key = { it.id }) { event ->
-                        FilterChip(
-                            selected = event.id == selectedEventId,
-                            onClick = { selectedEventId = event.id },
-                            label = { Text(event.title) }
-                        )
+                        val selected = event.id == selectedEventId
+                        Surface(
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier
+                                .height(38.dp)
+                                .clickable { selectedEventId = event.id }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            ) {
+                                Text(
+                                    text = event.title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
                 }
             }
         } else {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Text(
                     text = "No galleries available yet. Open Discover or scan an event QR code first.",
@@ -278,9 +316,9 @@ fun FaceScanScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(360.dp)
+                .height(350.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFF10151B)),
+                .background(Color(0xFF141418)),
             contentAlignment = Alignment.Center
         ) {
             when (scanState) {
@@ -292,7 +330,7 @@ fun FaceScanScreen(
                         modifier = Modifier.padding(24.dp)
                     ) {
                         CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.primary,
+                            color = LuminaVioletAccent,
                             modifier = Modifier.size(52.dp)
                         )
                         val title = when (scanState) {
@@ -309,9 +347,10 @@ fun FaceScanScreen(
                         if (scanState is FaceScanState.Matching && scanState.totalCount > 0) {
                             LinearProgressIndicator(
                                 progress = { scanState.processedCount.toFloat() / scanState.totalCount },
+                                color = LuminaVioletAccent,
                                 modifier = Modifier
                                     .fillMaxWidth(0.75f)
-                                    .clip(RoundedCornerShape(50))
+                                    .clip(CircleShape)
                             )
                             Text(
                                 text = "${scanState.matchesFoundSoFar} match(es) found so far",
@@ -350,6 +389,8 @@ fun FaceScanScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(
                                 onClick = onResetScan,
+                                shape = CircleShape,
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                             ) {
                                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -358,6 +399,11 @@ fun FaceScanScreen(
                             }
                             Button(
                                 onClick = onViewMyPhotos,
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = LuminaVioletAccent,
+                                    contentColor = Color.White
+                                ),
                                 modifier = Modifier.testTag("view_my_photos_after_scan")
                             ) {
                                 Text("View My Photos")
@@ -378,7 +424,11 @@ fun FaceScanScreen(
                             color = Color(0xFFFFB4AB),
                             textAlign = TextAlign.Center
                         )
-                        Button(onClick = onResetScan) {
+                        Button(
+                            onClick = onResetScan,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF141418))
+                        ) {
                             Text("Try Again")
                         }
                     }
@@ -449,14 +499,14 @@ fun FaceScanScreen(
 
                         // Circular Face Positioning Guide Overlay
                         val guideColor by animateColorAsState(
-                            targetValue = if (liveFaceReady) LuminaSuccess else MaterialTheme.colorScheme.primary,
+                            targetValue = if (liveFaceReady) LuminaSuccess else LuminaVioletAccent,
                             label = "guideColor"
                         )
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val radius = minOf(size.width, size.height) * 0.34f
                             val center = Offset(size.width / 2f, size.height / 2f)
                             drawCircle(
-                                color = Color.Black.copy(alpha = 0.25f),
+                                color = Color.Black.copy(alpha = 0.22f),
                                 radius = radius,
                                 center = center
                             )
@@ -473,8 +523,8 @@ fun FaceScanScreen(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color.Black.copy(alpha = 0.65f),
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.92f),
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .padding(top = 14.dp)
@@ -482,7 +532,7 @@ fun FaceScanScreen(
                             Text(
                                 text = liveGuidance,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (liveFaceReady) LuminaSuccess else Color.White,
+                                color = if (liveFaceReady) LuminaSuccess else Color(0xFF141418),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
@@ -490,11 +540,12 @@ fun FaceScanScreen(
                         // Capture Selfie Button
                         Surface(
                             shape = CircleShape,
-                            color = Color.White,
+                            color = LuminaVioletAccent,
+                            shadowElevation = 6.dp,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(bottom = 16.dp)
-                                .size(66.dp)
+                                .size(64.dp)
                                 .clickable(enabled = !isCapturing && selectedEvent != null) {
                                     val targetEvent = selectedEvent ?: return@clickable
                                     isCapturing = true
@@ -527,12 +578,15 @@ fun FaceScanScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 if (isCapturing) {
-                                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        modifier = Modifier.size(28.dp)
+                                    )
                                 } else {
                                     Icon(
                                         Icons.Filled.CameraAlt,
                                         contentDescription = "Capture Selfie",
-                                        tint = Color(0xFF14191F),
+                                        tint = Color.White,
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -547,7 +601,7 @@ fun FaceScanScreen(
                             Icon(
                                 imageVector = Icons.Filled.FaceRetouchingNatural,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = LuminaVioletAccent,
                                 modifier = Modifier.size(48.dp)
                             )
                             Text(
@@ -558,6 +612,11 @@ fun FaceScanScreen(
                             )
                             Button(
                                 onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                                shape = CircleShape,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = LuminaVioletAccent,
+                                    contentColor = Color.White
+                                ),
                                 modifier = Modifier.testTag("grant_face_camera_button")
                             ) {
                                 Text("Allow Camera")
@@ -576,10 +635,11 @@ fun FaceScanScreen(
                 )
             },
             enabled = selectedEvent != null && scanState is FaceScanState.Idle,
-            shape = RoundedCornerShape(14.dp),
+            shape = CircleShape,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(52.dp)
                 .testTag("upload_selfie_button")
         ) {
             Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -588,9 +648,9 @@ fun FaceScanScreen(
         }
 
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(22.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 1.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -605,14 +665,18 @@ fun FaceScanScreen(
                     Text(
                         text = "${threshold.roundToInt()}%",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = LuminaVioletAccent
                     )
                 }
                 Slider(
                     value = threshold,
                     onValueChange = { threshold = it },
                     valueRange = 45f..90f,
-                    steps = 8
+                    steps = 8,
+                    colors = SliderDefaults.colors(
+                        thumbColor = LuminaVioletAccent,
+                        activeTrackColor = LuminaVioletAccent
+                    )
                 )
                 Text(
                     text = "65% is balanced for varying lighting and smiles; 80%+ is ultra-strict.",

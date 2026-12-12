@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +29,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
 import androidx.compose.material.icons.filled.Lock
@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +64,7 @@ import com.example.model.EventVisibility
 import com.example.model.PhotoEvent
 import com.example.model.UiState
 import com.example.ui.components.LuminaPhotoImage
+import com.example.ui.theme.LuminaVioletAccent
 
 @Composable
 fun EventDetailScreen(
@@ -88,7 +88,7 @@ fun EventDetailScreen(
 
     if (eventState is UiState.Loading) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(color = LuminaVioletAccent)
         }
         return
     }
@@ -102,7 +102,7 @@ fun EventDetailScreen(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Gallery not available", style = MaterialTheme.typography.headlineSmall)
-                Button(onClick = onBack) { Text("Back to Discover") }
+                Button(onClick = onBack, shape = CircleShape) { Text("Back to Discover") }
             }
         }
         return
@@ -126,103 +126,107 @@ fun EventDetailScreen(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Hero Header
+        // Minimal Framed Cover Header
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(275.dp)
-            ) {
-                LuminaPhotoImage(
-                    drawableKey = event.coverKey.ifBlank { "img_event_wedding" },
-                    contentDescription = event.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Black.copy(alpha = 0.45f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.78f)
+                        .fillMaxWidth()
+                        .height(270.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                ) {
+                    LuminaPhotoImage(
+                        drawableKey = event.coverKey.ifBlank { "img_event_wedding" },
+                        contentDescription = event.title,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.25f),
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.72f)
+                                    )
                                 )
                             )
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.92f)
+                        ) {
+                            IconButton(
+                                onClick = onBack,
+                                modifier = Modifier.testTag("event_detail_back")
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = Color(0xFF1A1A1E)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.92f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (event.visibilityMode == EventVisibility.PUBLIC)
+                                        Icons.Filled.Public else Icons.Filled.Lock,
+                                    contentDescription = null,
+                                    tint = Color(0xFF1A1A1E),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "${event.visibilityMode.label} • ${event.eventCode}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF1A1A1E)
+                                )
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = event.title,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color.White
                         )
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.45f)
-                    ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.testTag("event_detail_back")
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = Color.White
-                            )
-                        }
+                        Text(
+                            text = "${event.eventDate}${if (event.location.isNotBlank()) " • ${event.location}" else ""} • By ${event.organizerName}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.88f)
+                        )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.55f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (event.visibilityMode == EventVisibility.PUBLIC)
-                                    Icons.Filled.Public else Icons.Filled.Lock,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "${event.visibilityMode.label} • ${event.eventCode}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = event.title,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "${event.eventDate}${if (event.location.isNotBlank()) " • ${event.location}" else ""} • By ${event.organizerName}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.88f)
-                    )
                 }
             }
         }
 
-        // Action Buttons & Stats
+        // Action Pills & Minimal Stats
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (event.description.isNotBlank()) {
@@ -260,11 +264,14 @@ fun EventDetailScreen(
                 ) {
                     Button(
                         onClick = { onScanMyFace(event.id) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(50.dp)
+                            .height(52.dp)
                             .testTag("event_scan_face_button")
                     ) {
                         Icon(Icons.Filled.FaceRetouchingNatural, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -273,9 +280,10 @@ fun EventDetailScreen(
                     }
                     OutlinedButton(
                         onClick = { showQrDialog = true },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
-                            .height(50.dp)
+                            .height(52.dp)
                             .testTag("event_qr_button")
                     ) {
                         Icon(Icons.Filled.QrCode2, contentDescription = "Event QR", modifier = Modifier.size(20.dp))
@@ -286,41 +294,58 @@ fun EventDetailScreen(
 
                 if (event.organizerId == currentUserId) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(onClick = onOpenStudioManage)
                             .testTag("manage_in_studio_banner")
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Filled.Tune,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = "You organize this gallery — upload or manage photos in Studio",
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
+                            Icon(
+                                Icons.Filled.Tune,
+                                contentDescription = null,
+                                tint = LuminaVioletAccent
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "You organize this gallery — upload or manage photos in Studio",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
                         }
                     }
                 }
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(albumTabs) { album ->
-                        FilterChip(
-                            selected = selectedAlbum.equals(album, ignoreCase = true),
-                            onClick = { selectedAlbum = album },
-                            label = { Text(album) }
-                        )
+                        val selected = selectedAlbum.equals(album, ignoreCase = true)
+                        Surface(
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier
+                                .height(36.dp)
+                                .clickable { selectedAlbum = album }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            ) {
+                                Text(
+                                    text = album,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -329,11 +354,12 @@ fun EventDetailScreen(
         if (filteredPhotos.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 20.dp)
                 ) {
                     Column(
                         modifier = Modifier.padding(28.dp),
@@ -354,10 +380,10 @@ fun EventDetailScreen(
             items(filteredPhotos, key = { it.id }) { photo ->
                 Box(
                     modifier = Modifier
-                        .padding(horizontal = 4.dp)
+                        .padding(horizontal = 6.dp)
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(18.dp))
                 ) {
                     LuminaPhotoImage(
                         drawableKey = photo.drawableKey,
@@ -368,8 +394,8 @@ fun EventDetailScreen(
                         contentScale = ContentScale.Crop
                     )
                     Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.62f),
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.90f),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(8.dp)
@@ -381,14 +407,14 @@ fun EventDetailScreen(
                             Icon(
                                 Icons.Filled.Face,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = Color(0xFF1A1A1E),
                                 modifier = Modifier.size(12.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = "${photo.faceCount}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White
+                                color = Color(0xFF1A1A1E)
                             )
                         }
                     }
@@ -405,13 +431,13 @@ private fun EventStatPill(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 12.dp),
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

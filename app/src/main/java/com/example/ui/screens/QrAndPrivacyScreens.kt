@@ -11,6 +11,7 @@ import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,10 +26,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -51,11 +52,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +74,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -82,6 +84,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.firebase.signOut
 import com.example.model.PhotoEvent
 import com.example.model.UserProfile
+import com.example.ui.theme.LuminaVioletAccent
 import com.example.util.ImageStorageUtils
 import com.example.util.QrCodeUtils
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -125,9 +128,9 @@ fun EventQrCodeDialog(
                 )
                 if (qrBitmap != null) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = Color.White,
-                        tonalElevation = 2.dp
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Image(
                             bitmap = qrBitmap.asImageBitmap(),
@@ -139,13 +142,13 @@ fun EventQrCodeDialog(
                     }
                 }
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
                     Text(
                         text = "CODE: ${event.eventCode}",
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)
                     )
                 }
 
@@ -169,8 +172,11 @@ fun EventQrCodeDialog(
                                 }
                             }
                         },
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .weight(1f)
+                            .height(48.dp)
                             .testTag("save_qr_button")
                     ) {
                         Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -190,8 +196,14 @@ fun EventQrCodeDialog(
                                 }
                             }
                         },
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .weight(1f)
+                            .height(48.dp)
                             .testTag("share_qr_button")
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -233,8 +245,10 @@ fun QrScannerScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = { Text("Scan Event QR") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -248,7 +262,7 @@ fun QrScannerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(16.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -256,8 +270,8 @@ fun QrScannerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF101419)),
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xFF141418)),
                 contentAlignment = Alignment.Center
             ) {
                 if (hasCameraPermission) {
@@ -310,7 +324,7 @@ fun QrScannerScreen(
                     Box(
                         modifier = Modifier
                             .size(220.dp)
-                            .border(2.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp))
+                            .border(2.5.dp, LuminaVioletAccent, RoundedCornerShape(24.dp))
                     )
                 } else {
                     Column(
@@ -321,7 +335,7 @@ fun QrScannerScreen(
                         Icon(
                             imageVector = Icons.Filled.QrCodeScanner,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = LuminaVioletAccent,
                             modifier = Modifier.size(48.dp)
                         )
                         Text(
@@ -332,6 +346,11 @@ fun QrScannerScreen(
                         )
                         Button(
                             onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = LuminaVioletAccent,
+                                contentColor = Color.White
+                            ),
                             modifier = Modifier.testTag("grant_qr_camera_button")
                         ) {
                             Text("Enable Camera")
@@ -341,13 +360,13 @@ fun QrScannerScreen(
             }
 
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 2.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
@@ -363,6 +382,7 @@ fun QrScannerScreen(
                             onValueChange = { manualCode = it.uppercase() },
                             placeholder = { Text("e.g. LUM-2026") },
                             singleLine = true,
+                            shape = CircleShape,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("manual_event_code_input")
@@ -373,7 +393,14 @@ fun QrScannerScreen(
                                     onCodeDetected(QrCodeUtils.extractEventCode(manualCode))
                                 }
                             },
-                            modifier = Modifier.testTag("submit_event_code_button")
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier
+                                .height(52.dp)
+                                .testTag("submit_event_code_button")
                         ) {
                             Text("Open")
                         }
@@ -420,6 +447,7 @@ fun PrivacySettingsScreen(
                         showDeleteConfirm = false
                         onDeleteAllFaceData()
                     },
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Delete Everything")
@@ -434,8 +462,10 @@ fun PrivacySettingsScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = { Text("Privacy & Biometrics") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -455,14 +485,14 @@ fun PrivacySettingsScreen(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
+                    .padding(20.dp)
                     .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -477,7 +507,7 @@ fun PrivacySettingsScreen(
                             Icon(
                                 Icons.Filled.Shield,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
+                                tint = LuminaVioletAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
@@ -486,16 +516,16 @@ fun PrivacySettingsScreen(
                                     "Biometric matching consent active"
                                 else "Biometric consent pending",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = LuminaVioletAccent
                             )
                         }
                     }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -503,7 +533,7 @@ fun PrivacySettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Filled.PrivacyTip, contentDescription = null, tint = LuminaVioletAccent)
                             Spacer(Modifier.width(8.dp))
                             Text("Biometric Controls", style = MaterialTheme.typography.titleLarge)
                         }
@@ -535,14 +565,18 @@ fun PrivacySettingsScreen(
                                 Text(
                                     "${threshold.roundToInt()}%",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = LuminaVioletAccent
                                 )
                             }
                             Slider(
                                 value = threshold,
                                 onValueChange = { threshold = it },
                                 valueRange = 45f..90f,
-                                steps = 8
+                                steps = 8,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = LuminaVioletAccent,
+                                    activeTrackColor = LuminaVioletAccent
+                                )
                             )
                             Text(
                                 text = "Higher thresholds reduce unrelated matches; lower thresholds catch dim lighting or side-angle photos.",
@@ -553,8 +587,14 @@ fun PrivacySettingsScreen(
 
                         Button(
                             onClick = { onSavePreferences(autoDeleteSelfie, threshold.roundToInt()) },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .height(50.dp)
                                 .testTag("save_privacy_prefs_button")
                         ) {
                             Text("Save Preferences")
@@ -563,8 +603,9 @@ fun PrivacySettingsScreen(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -584,6 +625,8 @@ fun PrivacySettingsScreen(
 
                 OutlinedButton(
                     onClick = { showDeleteConfirm = true },
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -597,6 +640,8 @@ fun PrivacySettingsScreen(
 
                 OutlinedButton(
                     onClick = { signOut(credentialManager, scope) },
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)

@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,11 +40,11 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -66,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -74,6 +76,7 @@ import com.example.model.EventVisibility
 import com.example.model.PhotoEvent
 import com.example.model.UiState
 import com.example.ui.components.LuminaPhotoImage
+import com.example.ui.theme.LuminaVioletAccent
 import com.example.viewmodel.UploadProgressState
 
 @Composable
@@ -161,11 +164,13 @@ fun StudioScreen(
     val totalScans = events.sumOf { it.matchRequestsCount }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateDialog = true },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = CircleShape,
+                containerColor = LuminaVioletAccent,
+                contentColor = Color.White,
                 modifier = Modifier.testTag("studio_create_event_fab")
             ) {
                 Icon(Icons.Filled.Add, contentDescription = "Create Event")
@@ -177,15 +182,15 @@ fun StudioScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "PHOTOGRAPHER STUDIO",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = LuminaVioletAccent
                     )
                     Text("Manage Galleries", style = MaterialTheme.typography.headlineLarge)
                 }
@@ -208,8 +213,9 @@ fun StudioScreen(
             if (uploadProgress.isRunning) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -223,12 +229,12 @@ fun StudioScreen(
                                 Text(
                                     text = uploadProgress.currentLabel,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
                                 )
                                 Text(
                                     text = "${uploadProgress.completed}/${uploadProgress.total}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = LuminaVioletAccent
                                 )
                             }
                             LinearProgressIndicator(
@@ -237,9 +243,10 @@ fun StudioScreen(
                                         uploadProgress.completed.toFloat() / uploadProgress.total
                                     else 0f
                                 },
+                                color = LuminaVioletAccent,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(50))
+                                    .clip(CircleShape)
                             )
                         }
                     }
@@ -255,15 +262,15 @@ fun StudioScreen(
                                 .padding(32.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator()
+                            CircularProgressIndicator(color = LuminaVioletAccent)
                         }
                     }
                 }
                 is UiState.Error -> {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f)
                         ) {
                             Text(
                                 text = organizerEventsState.message,
@@ -277,29 +284,46 @@ fun StudioScreen(
                     if (events.isEmpty()) {
                         item {
                             Surface(
-                                shape = RoundedCornerShape(22.dp),
+                                shape = RoundedCornerShape(26.dp),
                                 color = MaterialTheme.colorScheme.surface,
-                                tonalElevation = 2.dp,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(24.dp),
+                                    modifier = Modifier.padding(26.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Icon(
-                                        Icons.Filled.Collections,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(44.dp)
-                                    )
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        modifier = Modifier.size(56.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                Icons.Filled.Collections,
+                                                contentDescription = null,
+                                                tint = LuminaVioletAccent,
+                                                modifier = Modifier.size(26.dp)
+                                            )
+                                        }
+                                    }
                                     Text("Create Your First Event Gallery", style = MaterialTheme.typography.titleLarge)
                                     Text(
                                         text = "Upload batches of event photos, auto-index every face, and share a printable QR code.",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
                                     )
-                                    Button(onClick = { showCreateDialog = true }) {
+                                    Button(
+                                        onClick = { showCreateDialog = true },
+                                        shape = CircleShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary
+                                        ),
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
                                         Text("Create Event")
                                     }
                                 }
@@ -335,9 +359,9 @@ fun StudioScreen(
 @Composable
 private fun StudioMetricCard(label: String, value: String, modifier: Modifier = Modifier) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier
     ) {
         Column(
@@ -367,9 +391,9 @@ private fun StudioEventCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("studio_event_${event.id}")
@@ -387,7 +411,7 @@ private fun StudioEventCard(
                     contentDescription = event.title,
                     modifier = Modifier
                         .size(64.dp)
-                        .clip(RoundedCornerShape(14.dp)),
+                        .clip(RoundedCornerShape(16.dp)),
                     contentScale = ContentScale.Crop
                 )
                 Column(modifier = Modifier.weight(1f)) {
@@ -408,11 +432,25 @@ private fun StudioEventCard(
             if (event.albums.isNotEmpty()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(event.albums) { album ->
-                        FilterChip(
-                            selected = selectedAlbum == album,
-                            onClick = { selectedAlbum = album },
-                            label = { Text(album) }
-                        )
+                        val selected = selectedAlbum == album
+                        Surface(
+                            shape = CircleShape,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clickable { selectedAlbum = album }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 14.dp)
+                            ) {
+                                Text(
+                                    text = album,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -423,9 +461,14 @@ private fun StudioEventCard(
             ) {
                 Button(
                     onClick = { onUploadClick(selectedAlbum) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
                     modifier = Modifier
                         .weight(1f)
+                        .height(48.dp)
                         .testTag("studio_upload_${event.id}")
                 ) {
                     Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -434,22 +477,31 @@ private fun StudioEventCard(
                 }
                 OutlinedButton(
                     onClick = onManagePhotosClick,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("studio_photos_${event.id}")
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("studio_photos_${event.id}")
                 ) {
                     Icon(Icons.Filled.Collections, contentDescription = "Photos", modifier = Modifier.size(18.dp))
                 }
                 OutlinedButton(
                     onClick = onQrClick,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("studio_qr_${event.id}")
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("studio_qr_${event.id}")
                 ) {
                     Icon(Icons.Filled.QrCode2, contentDescription = "QR", modifier = Modifier.size(18.dp))
                 }
                 OutlinedButton(
                     onClick = onSettingsClick,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.testTag("studio_settings_${event.id}")
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .testTag("studio_settings_${event.id}")
                 ) {
                     Icon(Icons.Filled.Tune, contentDescription = "Permissions", modifier = Modifier.size(18.dp))
                 }
@@ -485,7 +537,7 @@ private fun CreateEventDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(26.dp),
+            shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             modifier = Modifier.fillMaxWidth()
@@ -502,6 +554,7 @@ private fun CreateEventDialog(
                     onValueChange = { title = it },
                     label = { Text("Event Name") },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth().testTag("create_event_title_input")
                 )
                 OutlinedTextField(
@@ -509,6 +562,7 @@ private fun CreateEventDialog(
                     onValueChange = { date = it },
                     label = { Text("Date") },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -516,6 +570,7 @@ private fun CreateEventDialog(
                     onValueChange = { location = it },
                     label = { Text("Location (optional)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -523,6 +578,7 @@ private fun CreateEventDialog(
                     onValueChange = { description = it },
                     label = { Text("Description") },
                     maxLines = 3,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -530,6 +586,7 @@ private fun CreateEventDialog(
                     onValueChange = { code = it.uppercase() },
                     label = { Text("Event Share Code") },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -537,6 +594,7 @@ private fun CreateEventDialog(
                     onValueChange = { albums = it },
                     label = { Text("Albums (comma separated)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -588,6 +646,7 @@ private fun CreateEventDialog(
                                 visibility, albums, allowDownloads, coverKey
                             )
                         },
+                        shape = CircleShape,
                         modifier = Modifier.testTag("create_event_confirm_button")
                     ) {
                         Text("Create")
@@ -616,7 +675,7 @@ private fun EventPermissionsDialog(
             title = { Text("Delete ${event.title}?") },
             text = { Text("This deletes the gallery and all indexed photo records permanently.") },
             confirmButton = {
-                Button(onClick = onDelete) { Text("Delete Event") }
+                Button(onClick = onDelete, shape = CircleShape) { Text("Delete Event") }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
@@ -627,7 +686,7 @@ private fun EventPermissionsDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(26.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp
         ) {
@@ -659,6 +718,7 @@ private fun EventPermissionsDialog(
                     onValueChange = { newAlbum = it },
                     label = { Text("Add album (optional)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(
@@ -670,7 +730,10 @@ private fun EventPermissionsDialog(
                     }
                     Row {
                         TextButton(onClick = onDismiss) { Text("Cancel") }
-                        Button(onClick = { onSave(visibility, allowDownloads, newAlbum.takeIf { it.isNotBlank() }) }) {
+                        Button(
+                            onClick = { onSave(visibility, allowDownloads, newAlbum.takeIf { it.isNotBlank() }) },
+                            shape = CircleShape
+                        ) {
                             Text("Save")
                         }
                     }
@@ -689,7 +752,7 @@ private fun ManageEventPhotosDialog(
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(26.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             modifier = Modifier
@@ -729,7 +792,7 @@ private fun ManageEventPhotosDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(16.dp))
                             ) {
                                 LuminaPhotoImage(
                                     drawableKey = photo.drawableKey,
@@ -741,7 +804,7 @@ private fun ManageEventPhotosDialog(
                                 )
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color.Black.copy(alpha = 0.65f),
+                                    color = Color.White.copy(alpha = 0.90f),
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(6.dp)
@@ -752,14 +815,14 @@ private fun ManageEventPhotosDialog(
                                         Icon(
                                             Icons.Filled.Delete,
                                             contentDescription = "Delete photo",
-                                            tint = Color.White,
+                                            tint = Color(0xFF1A1A1E),
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
                                 Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = Color.Black.copy(alpha = 0.65f),
+                                    shape = CircleShape,
+                                    color = Color.White.copy(alpha = 0.90f),
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(6.dp)
@@ -768,9 +831,9 @@ private fun ManageEventPhotosDialog(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Filled.Face, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                        Icon(Icons.Filled.Face, contentDescription = null, tint = Color(0xFF1A1A1E), modifier = Modifier.size(12.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("${photo.faceCount}", style = MaterialTheme.typography.labelSmall, color = Color.White)
+                                        Text("${photo.faceCount}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1A1A1E))
                                     }
                                 }
                             }

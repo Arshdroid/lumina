@@ -2,15 +2,24 @@ package com.example.ui
 
 import android.app.Application
 import android.content.Intent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Explore
@@ -21,14 +30,15 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FaceRetouchingNatural
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -38,9 +48,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,6 +81,14 @@ import com.example.ui.screens.PrivacySettingsScreen
 import com.example.ui.screens.QrScannerScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.StudioScreen
+import com.example.ui.theme.LuminaDockActiveBubbleDark
+import com.example.ui.theme.LuminaDockActiveBubbleLight
+import com.example.ui.theme.LuminaDockActiveIconDark
+import com.example.ui.theme.LuminaDockActiveIconLight
+import com.example.ui.theme.LuminaDockBackgroundDark
+import com.example.ui.theme.LuminaDockBackgroundLight
+import com.example.ui.theme.LuminaDockInactiveIconDark
+import com.example.ui.theme.LuminaDockInactiveIconLight
 import com.example.ui.theme.LuminaTheme
 import com.example.util.QrCodeUtils
 import com.example.viewmodel.LuminaViewModel
@@ -102,14 +124,17 @@ private val TOP_DESTINATIONS = listOf(
 @Composable
 fun LuminaAppRoot(launchIntent: Intent?) {
     var showSplash by rememberSaveable { mutableStateOf(true) }
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var currentUser by remember {
+        mutableStateOf(runCatching { Firebase.auth.currentUser }.getOrNull())
+    }
 
     DisposableEffect(Unit) {
+        val authInstance = runCatching { Firebase.auth }.getOrNull()
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        authInstance?.addAuthStateListener(listener)
+        onDispose { authInstance?.removeAuthStateListener(listener) }
     }
 
     val initialDeepLinkCode = remember(launchIntent) {
@@ -120,10 +145,11 @@ fun LuminaAppRoot(launchIntent: Intent?) {
         }
     }
 
+    // Light editorial look by default to match reference image, while keeping dark mode switchable inside app
     val systemDark = isSystemInDarkTheme()
 
     if (showSplash) {
-        LuminaTheme(darkTheme = systemDark) {
+        LuminaTheme(darkTheme = false) {
             SplashScreen(onFinished = { showSplash = false })
         }
         return
@@ -131,7 +157,7 @@ fun LuminaAppRoot(launchIntent: Intent?) {
 
     val user = currentUser
     if (user == null) {
-        LuminaTheme(darkTheme = systemDark) {
+        LuminaTheme(darkTheme = false) {
             AuthScreen(
                 onAuthSuccess = { currentUser = Firebase.auth.currentUser }
             )
@@ -232,41 +258,32 @@ private fun LuminaAuthenticatedShell(
         val useNavigationRail = maxWidth >= 600.dp
 
         Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
                 if (showTopLevelNav && !useNavigationRail) {
-                    NavigationBar(windowInsets = WindowInsets.navigationBars) {
-                        TOP_DESTINATIONS.forEach { item ->
-                            val selected = when (item.route) {
+                    FloatingCapsuleBottomNav(
+                        isDarkTheme = isDarkTheme,
+                        isSelected = { item ->
+                            when (item.route) {
                                 is HomeRoute -> currentDestination?.hasRoute<HomeRoute>() == true
                                 is FaceScanRoute -> currentDestination?.hasRoute<FaceScanRoute>() == true
                                 is MyPhotosRoute -> currentDestination?.hasRoute<MyPhotosRoute>() == true
                                 is StudioRoute -> currentDestination?.hasRoute<StudioRoute>() == true
                                 else -> false
                             }
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(item.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = item.label
-                                    )
-                                },
-                                label = { Text(item.label) },
-                                modifier = Modifier.testTag(item.testTag)
-                            )
+                        },
+                        onSelect = { item ->
+                            navController.navigate(item.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
-                    }
+                    )
                 }
             }
         ) { innerPadding ->
@@ -276,7 +293,9 @@ private fun LuminaAuthenticatedShell(
                     .padding(innerPadding)
             ) {
                 if (showTopLevelNav && useNavigationRail) {
-                    NavigationRail {
+                    NavigationRail(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
                         TOP_DESTINATIONS.forEach { item ->
                             val selected = when (item.route) {
                                 is HomeRoute -> currentDestination?.hasRoute<HomeRoute>() == true
@@ -331,6 +350,15 @@ private fun LuminaAuthenticatedShell(
                                 onOpenEventDetail = { eventId ->
                                     viewModel.selectEvent(eventId)
                                     navController.navigate(EventDetailRoute(eventId))
+                                },
+                                onOpenMyPhotos = {
+                                    navController.navigate(MyPhotosRoute) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
                                 },
                                 onJoinByCode = { code ->
                                     viewModel.joinEventByCode(code) { eventId ->
@@ -453,6 +481,72 @@ private fun LuminaAuthenticatedShell(
                                 onBack = { navController.popBackStack() }
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingCapsuleBottomNav(
+    isDarkTheme: Boolean,
+    isSelected: (TopDestination) -> Boolean,
+    onSelect: (TopDestination) -> Unit
+) {
+    val dockBg = if (isDarkTheme) LuminaDockBackgroundDark else LuminaDockBackgroundLight
+    val activeBubble = if (isDarkTheme) LuminaDockActiveBubbleDark else LuminaDockActiveBubbleLight
+    val activeIconTint = if (isDarkTheme) LuminaDockActiveIconDark else LuminaDockActiveIconLight
+    val inactiveIconTint = if (isDarkTheme) LuminaDockInactiveIconDark else LuminaDockInactiveIconLight
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = dockBg,
+            shadowElevation = 12.dp,
+            tonalElevation = 4.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TOP_DESTINATIONS.forEach { item ->
+                    val selected = isSelected(item)
+                    val bubbleColor by animateColorAsState(
+                        targetValue = if (selected) activeBubble else Color.Transparent,
+                        label = "dockBubble"
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (selected) activeIconTint else inactiveIconTint,
+                        label = "dockIconTint"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .width(56.dp)
+                            .height(48.dp)
+                            .clip(CircleShape)
+                            .background(bubbleColor)
+                            .clickable(
+                                role = Role.Tab,
+                                onClick = { onSelect(item) }
+                            )
+                            .testTag(item.testTag),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                            contentDescription = item.label,
+                            tint = iconTint,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
             }

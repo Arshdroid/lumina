@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Lumina</string>
+    <string name="tagline">AI Face-Matched Event Photography</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="scan_my_face">Scan My Face</string>
+    <string name="privacy_notice_title">Privacy-First Facial Matching</string>
+    <string name="privacy_notice_body">Your selfie is analyzed securely to find your event photos. We never expose facial embeddings via public APIs, never train external models on your face, and let you delete your face scan anytime.</string>
+    <string name="camera_permission_rationale">Lumina needs camera access to guide your selfie capture or scan event QR codes.</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+</resources>

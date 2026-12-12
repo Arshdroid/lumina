@@ -1,0 +1,6 @@
+{
+  "name": "Lumina",
+  "description": "AI-powered face recognition photo sharing app for events, galleries, and instant visitor selfie matching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

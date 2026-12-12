@@ -1,0 +1,296 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidVisibility(v) {
+      return v in ['public', 'invite_only', 'private'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.role in ['visitor', 'photographer'] &&
+             data.biometricConsentGranted is bool &&
+             data.autoDeleteSelfie is bool &&
+             data.defaultThreshold is int && data.defaultThreshold >= 40 && data.defaultThreshold <= 95 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPhotoEvent(data) {
+      return data.organizerId is string && data.organizerId.size() >= 1 && data.organizerId.size() <= 128 &&
+             data.organizerName is string && data.organizerName.size() >= 1 && data.organizerName.size() <= 80 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 40 &&
+             (!('location' in data) || (data.location is string && data.location.size() <= 120)) &&
+             data.eventCode is string && data.eventCode.size() >= 4 && data.eventCode.size() <= 16 &&
+             data.eventCode.matches('^[A-Z0-9\\-]+$') &&
+             isValidVisibility(data.visibility) &&
+             (!('coverKey' in data) || (data.coverKey is string && data.coverKey.size() <= 120)) &&
+             data.albums is list && data.albums.size() <= 20 && (data.albums.size() == 0 || data.albums[0] is string) &&
+             data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 100000 &&
+             data.facesDetectedCount is int && data.facesDetectedCount >= 0 && data.facesDetectedCount <= 500000 &&
+             data.matchRequestsCount is int && data.matchRequestsCount >= 0 && data.matchRequestsCount <= 1000000 &&
+             data.allowDownloads is bool &&
+             data.allowedUids is list && data.allowedUids.size() >= 1 && data.allowedUids.size() <= 50 && data.allowedUids[0] is string &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEventPhoto(data) {
+      return data.eventId is string && isValidId(data.eventId) &&
+             data.organizerId is string && data.organizerId.size() >= 1 && data.organizerId.size() <= 128 &&
+             isValidVisibility(data.visibility) &&
+             data.allowedUids is list && data.allowedUids.size() >= 1 && data.allowedUids.size() <= 50 && data.allowedUids[0] is string &&
+             data.albumName is string && data.albumName.size() >= 1 && data.albumName.size() <= 50 &&
+             (!('caption' in data) || (data.caption is string && data.caption.size() <= 150)) &&
+             (!('drawableKey' in data) || (data.drawableKey is string && data.drawableKey.size() <= 80)) &&
+             (!('thumbnailBase64' in data) || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 250000)) &&
+             (!('localFileName' in data) || (data.localFileName is string && data.localFileName.size() <= 150)) &&
+             data.processingStatus in ['queued', 'processing', 'indexed', 'failed'] &&
+             data.faceCount is int && data.faceCount >= 0 && data.faceCount <= 50 &&
+             (!('faceBoxesSummary' in data) || (data.faceBoxesSummary is string && data.faceBoxesSummary.size() <= 1000)) &&
+             data.aiSceneTags is list && data.aiSceneTags.size() <= 10 && (data.aiSceneTags.size() == 0 || data.aiSceneTags[0] is string) &&
+             (!('aiFaceSummary' in data) || (data.aiFaceSummary is string && data.aiFaceSummary.size() <= 600)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidScanMatchResult(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.eventId is string && isValidId(data.eventId) &&
+             data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 100 &&
+             data.photoId is string && isValidId(data.photoId) &&
+             data.albumName is string && data.albumName.size() >= 1 && data.albumName.size() <= 50 &&
+             (!('drawableKey' in data) || (data.drawableKey is string && data.drawableKey.size() <= 80)) &&
+             (!('thumbnailBase64' in data) || (data.thumbnailBase64 is string && data.thumbnailBase64.size() <= 250000)) &&
+             data.confidence is int && data.confidence >= 0 && data.confidence <= 100 &&
+             (!('matchReason' in data) || (data.matchReason is string && data.matchReason.size() <= 240)) &&
+             (!('matchedFaceBox' in data) || (data.matchedFaceBox is string && data.matchedFaceBox.size() <= 80)) &&
+             data.favorited is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRecentEventAccess(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.eventId is string && isValidId(data.eventId) &&
+             data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 100 &&
+             data.eventCode is string && data.eventCode.size() >= 4 && data.eventCode.size() <= 16 &&
+             data.eventDate is string && data.eventDate.size() >= 1 && data.eventDate.size() <= 40 &&
+             (!('coverKey' in data) || (data.coverKey is string && data.coverKey.size() <= 120)) &&
+             data.matchedCount is int && data.matchedCount >= 0 && data.matchedCount <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEventInvite(data) {
+      return data.eventId is string && isValidId(data.eventId) &&
+             data.organizerId is string && data.organizerId.size() >= 1 && data.organizerId.size() <= 128 &&
+             data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 100 &&
+             isValidVisibility(data.visibility) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Users & Private Biometric/Match Subcollections
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'biometricConsentGranted', 'autoDeleteSelfie', 'defaultThreshold', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'biometricConsentGranted', 'autoDeleteSelfie', 'defaultThreshold', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'biometricConsentGranted', 'autoDeleteSelfie', 'defaultThreshold', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /scan_results/{matchId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(matchId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(matchId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'eventId', 'eventTitle', 'photoId', 'albumName', 'confidence', 'favorited', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'eventId', 'eventTitle', 'photoId', 'albumName', 'drawableKey', 'thumbnailBase64', 'confidence', 'matchReason', 'matchedFaceBox', 'favorited', 'createdAt', 'updatedAt']) &&
+                         isValidScanMatchResult(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(matchId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidScanMatchResult(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['confidence', 'matchReason', 'matchedFaceBox', 'favorited', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(matchId) && request.auth.uid == userId;
+      }
+
+      match /recent_events/{eventId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(eventId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(eventId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'eventId', 'eventTitle', 'eventCode', 'eventDate', 'matchedCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'eventId', 'eventTitle', 'eventCode', 'eventDate', 'coverKey', 'matchedCount', 'createdAt', 'updatedAt']) &&
+                         isValidRecentEventAccess(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(eventId) &&
+                         request.auth.uid == userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidRecentEventAccess(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['eventTitle', 'eventDate', 'coverKey', 'matchedCount', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(eventId) && request.auth.uid == userId;
+      }
+    }
+
+    // Events & Photos
+    match /events/{eventId} {
+      allow get: if isSignedIn() && isValidId(eventId) && (
+        resource == null ||
+        existing().visibility in ['public', 'invite_only'] ||
+        existing().organizerId == request.auth.uid ||
+        request.auth.uid in existing().allowedUids
+      );
+
+      allow list: if isSignedIn() && (
+        existing().visibility == 'public' ||
+        existing().organizerId == request.auth.uid ||
+        request.auth.uid in existing().allowedUids
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       incoming().organizerId == request.auth.uid &&
+                       request.auth.uid in incoming().allowedUids &&
+                       incoming().keys().hasAll(['organizerId', 'organizerName', 'title', 'eventDate', 'eventCode', 'visibility', 'albums', 'photoCount', 'facesDetectedCount', 'matchRequestsCount', 'allowDownloads', 'allowedUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['organizerId', 'organizerName', 'title', 'description', 'eventDate', 'location', 'eventCode', 'visibility', 'coverKey', 'albums', 'photoCount', 'facesDetectedCount', 'matchRequestsCount', 'allowDownloads', 'allowedUids', 'createdAt', 'updatedAt']) &&
+                       isValidPhotoEvent(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(eventId) &&
+                       isValidPhotoEvent(incoming()) &&
+                       incoming().organizerId == existing().organizerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Organizer update action
+                         (existing().organizerId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'eventDate', 'location', 'visibility', 'coverKey', 'albums', 'photoCount', 'facesDetectedCount', 'matchRequestsCount', 'allowDownloads', 'allowedUids', 'updatedAt'])) ||
+                         // Visitor unlocked invite_only/public gallery or incremented matchRequestsCount
+                         (existing().visibility in ['public', 'invite_only'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['matchRequestsCount', 'allowedUids', 'updatedAt']) &&
+                          request.auth.uid in incoming().allowedUids &&
+                          incoming().allowedUids.hasAll(existing().allowedUids))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(eventId) && existing().organizerId == request.auth.uid;
+
+      match /photos/{photoId} {
+        allow get: if isSignedIn() && isValidId(eventId) && isValidId(photoId) && (
+          resource == null ||
+          existing().visibility in ['public', 'invite_only'] ||
+          existing().organizerId == request.auth.uid ||
+          request.auth.uid in existing().allowedUids
+        );
+
+        allow list: if isSignedIn() && (
+          existing().visibility == 'public' ||
+          existing().organizerId == request.auth.uid ||
+          request.auth.uid in existing().allowedUids
+        );
+
+        allow create: if isSignedIn() &&
+                         isValidId(eventId) &&
+                         isValidId(photoId) &&
+                         incoming().eventId == eventId &&
+                         incoming().organizerId == request.auth.uid &&
+                         existsAfter(/databases/$(database)/documents/events/$(eventId)) &&
+                         getAfter(/databases/$(database)/documents/events/$(eventId)).data.organizerId == request.auth.uid &&
+                         incoming().keys().hasAll(['eventId', 'organizerId', 'visibility', 'allowedUids', 'albumName', 'processingStatus', 'faceCount', 'aiSceneTags', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['eventId', 'organizerId', 'visibility', 'allowedUids', 'albumName', 'caption', 'drawableKey', 'thumbnailBase64', 'localFileName', 'processingStatus', 'faceCount', 'faceBoxesSummary', 'aiSceneTags', 'aiFaceSummary', 'createdAt', 'updatedAt']) &&
+                         isValidEventPhoto(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(eventId) &&
+                         isValidId(photoId) &&
+                         existing().organizerId == request.auth.uid &&
+                         incoming().eventId == existing().eventId &&
+                         incoming().organizerId == existing().organizerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidEventPhoto(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['visibility', 'allowedUids', 'albumName', 'caption', 'processingStatus', 'faceCount', 'faceBoxesSummary', 'aiSceneTags', 'aiFaceSummary', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(eventId) && isValidId(photoId) && existing().organizerId == request.auth.uid;
+      }
+    }
+
+    // Event Code -> EventId Exact Lookup (no list queries permitted)
+    match /event_invites/{eventCode} {
+      allow get: if isSignedIn() && isValidId(eventCode) && (
+        resource == null ||
+        existing().visibility in ['public', 'invite_only'] ||
+        existing().organizerId == request.auth.uid
+      );
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(eventCode) &&
+                       incoming().organizerId == request.auth.uid &&
+                       incoming().keys().hasAll(['eventId', 'organizerId', 'eventTitle', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['eventId', 'organizerId', 'eventTitle', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isValidEventInvite(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(eventCode) &&
+                       existing().organizerId == request.auth.uid &&
+                       incoming().organizerId == existing().organizerId &&
+                       incoming().eventId == existing().eventId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidEventInvite(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['eventTitle', 'visibility', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(eventCode) && existing().organizerId == request.auth.uid;
+    }
+  }
+}

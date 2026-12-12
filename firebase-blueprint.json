@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and biometric privacy preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "Display name of the user." },
+        "email": { "type": "string", "description": "User email address." },
+        "role": { "type": "string", "enum": ["visitor", "photographer"], "description": "Active role preference." },
+        "biometricConsentGranted": { "type": "boolean", "description": "Explicit consent for face recognition." },
+        "autoDeleteSelfie": { "type": "boolean", "description": "Delete temporary selfie data immediately after matching." },
+        "defaultThreshold": { "type": "integer", "description": "Similarity threshold percentage (40-95)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["userId", "displayName", "role", "biometricConsentGranted", "autoDeleteSelfie", "defaultThreshold", "createdAt", "updatedAt"]
+    },
+    "PhotoEvent": {
+      "title": "PhotoEvent",
+      "description": "Photography event or gallery with visibility, QR invite code, and face stats.",
+      "type": "object",
+      "properties": {
+        "organizerId": { "type": "string", "description": "Firebase Auth UID of the event creator." },
+        "organizerName": { "type": "string", "description": "Organizer display name." },
+        "title": { "type": "string", "description": "Event title." },
+        "description": { "type": "string", "description": "Event description." },
+        "eventDate": { "type": "string", "description": "Human-readable event date." },
+        "location": { "type": "string", "description": "Event venue or city." },
+        "eventCode": { "type": "string", "description": "Unique uppercase event code for QR and lookup." },
+        "visibility": { "type": "string", "enum": ["public", "invite_only", "private"], "description": "Gallery visibility mode." },
+        "coverKey": { "type": "string", "description": "Cover image drawable key or thumbnail key." },
+        "albums": { "type": "array", "description": "Bounded list of album names." },
+        "photoCount": { "type": "integer", "description": "Total uploaded photographs." },
+        "facesDetectedCount": { "type": "integer", "description": "Total faces indexed in event." },
+        "matchRequestsCount": { "type": "integer", "description": "Total visitor face searches performed." },
+        "allowDownloads": { "type": "boolean", "description": "Whether visitors may download matched photos." },
+        "allowedUids": { "type": "array", "description": "Bounded list of UIDs granted gallery access." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["organizerId", "organizerName", "title", "eventDate", "eventCode", "visibility", "albums", "photoCount", "facesDetectedCount", "matchRequestsCount", "allowDownloads", "allowedUids", "createdAt", "updatedAt"]
+    },
+    "EventPhoto": {
+      "title": "EventPhoto",
+      "description": "Uploaded photograph inside an event with on-device face count and AI descriptor summary.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "organizerId": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "invite_only", "private"] },
+        "allowedUids": { "type": "array" },
+        "albumName": { "type": "string" },
+        "caption": { "type": "string" },
+        "drawableKey": { "type": "string" },
+        "thumbnailBase64": { "type": "string" },
+        "localFileName": { "type": "string" },
+        "processingStatus": { "type": "string", "enum": ["queued", "processing", "indexed", "failed"] },
+        "faceCount": { "type": "integer" },
+        "faceBoxesSummary": { "type": "string" },
+        "aiSceneTags": { "type": "array" },
+        "aiFaceSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "organizerId", "visibility", "allowedUids", "albumName", "processingStatus", "faceCount", "aiSceneTags", "createdAt", "updatedAt"]
+    },
+    "ScanMatchResult": {
+      "title": "ScanMatchResult",
+      "description": "Visitor's matched photograph result from a face scan session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventId": { "type": "string" },
+        "eventTitle": { "type": "string" },
+        "photoId": { "type": "string" },
+        "albumName": { "type": "string" },
+        "drawableKey": { "type": "string" },
+        "thumbnailBase64": { "type": "string" },
+        "confidence": { "type": "integer" },
+        "matchReason": { "type": "string" },
+        "matchedFaceBox": { "type": "string" },
+        "favorited": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventId", "eventTitle", "photoId", "albumName", "confidence", "favorited", "createdAt", "updatedAt"]
+    },
+    "RecentEventAccess": {
+      "title": "RecentEventAccess",
+      "description": "Recently accessed event gallery for a visitor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventId": { "type": "string" },
+        "eventTitle": { "type": "string" },
+        "eventCode": { "type": "string" },
+        "eventDate": { "type": "string" },
+        "coverKey": { "type": "string" },
+        "matchedCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventId", "eventTitle", "eventCode", "eventDate", "matchedCount", "createdAt", "updatedAt"]
+    },
+    "EventInvite": {
+      "title": "EventInvite",
+      "description": "Direct QR/eventCode lookup record mapping an event code to an event ID.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "organizerId": { "type": "string" },
+        "eventTitle": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "invite_only", "private"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "organizerId", "eventTitle", "visibility", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and biometric privacy preferences."
+    },
+    "/users/{userId}/scan_results/{matchId}": {
+      "schema": { "$ref": "#/entities/ScanMatchResult" },
+      "description": "Matched photographs discovered by the visitor via facial recognition."
+    },
+    "/users/{userId}/recent_events/{eventId}": {
+      "schema": { "$ref": "#/entities/RecentEventAccess" },
+      "description": "Recently opened or scanned event galleries for quick access."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/PhotoEvent" },
+      "description": "Event photo galleries created by photographers and organizers."
+    },
+    "/events/{eventId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/EventPhoto" },
+      "description": "Photographs belonging to an event with AI face indexing metadata."
+    },
+    "/event_invites/{eventCode}": {
+      "schema": { "$ref": "#/entities/EventInvite" },
+      "description": "Exact-key event code lookup for QR codes and invite links."
+    }
+  }
+}

@@ -91,16 +91,24 @@ class LuminaViewModel(
         repository.observeUserProfile(currentUserId).toUiStateFlow("profile")
 
     val publicEventsState: StateFlow<UiState<List<PhotoEvent>>> =
-        repository.observePublicEvents().toUiStateFlow("publicEvents")
+        repository.observePublicEvents()
+            .map { list -> list.filterNot { it.id.startsWith("evt_seed_") } }
+            .toUiStateFlow("publicEvents")
 
     val organizerEventsState: StateFlow<UiState<List<PhotoEvent>>> =
-        repository.observeOrganizerEvents(currentUserId).toUiStateFlow("organizerEvents")
+        repository.observeOrganizerEvents(currentUserId)
+            .map { list -> list.filterNot { it.id.startsWith("evt_seed_") } }
+            .toUiStateFlow("organizerEvents")
 
     val unlockedEventsState: StateFlow<UiState<List<PhotoEvent>>> =
-        repository.observeUnlockedEvents(currentUserId).toUiStateFlow("unlockedEvents")
+        repository.observeUnlockedEvents(currentUserId)
+            .map { list -> list.filterNot { it.id.startsWith("evt_seed_") } }
+            .toUiStateFlow("unlockedEvents")
 
     val recentEventsState: StateFlow<UiState<List<RecentEventAccess>>> =
-        repository.observeRecentEvents(currentUserId).toUiStateFlow("recentEvents")
+        repository.observeRecentEvents(currentUserId)
+            .map { list -> list.filterNot { it.eventId.startsWith("evt_seed_") } }
+            .toUiStateFlow("recentEvents")
 
     val myMatchesState: StateFlow<UiState<List<ScanMatchResult>>> =
         repository.observeMyScanResults(currentUserId).toUiStateFlow("scanResults")
@@ -142,7 +150,7 @@ class LuminaViewModel(
     init {
         viewModelScope.launch {
             repository.ensureUserProfile(currentUserId, currentUserName, currentUserEmail)
-            repository.seedSampleGalleriesIfEmpty(currentUserId, currentUserName)
+            repository.cleanupLegacyDemoGalleries(currentUserId)
         }
     }
 
@@ -199,6 +207,7 @@ class LuminaViewModel(
             repository.lookupAndUnlockEventByCode(code)
                 .onSuccess { event ->
                     _selectedEventId.value = event.id
+                    _statusBanner.value = "Joined ${event.title}"
                     onEventFound(event.id)
                 }
                 .onFailure {
@@ -445,9 +454,13 @@ class LuminaViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Facial recognition scan failed", e)
-                _faceScanState.value = FaceScanState.Error(
-                    e.localizedMessage ?: "Facial matching failed. Check network and App Check configuration."
-                )
+                val raw = e.localizedMessage.orEmpty()
+                val friendly = if (raw.contains("app check", ignoreCase = true) || raw.contains("403")) {
+                    "App verification failed ($raw). Ensure Google Play Services and automatic date/time are enabled, and update to the latest APK."
+                } else {
+                    raw.ifBlank { "Facial matching failed. Check network connection and try again." }
+                }
+                _faceScanState.value = FaceScanState.Error(friendly)
             }
         }
     }

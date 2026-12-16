@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -63,8 +64,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,7 +76,10 @@ import com.example.model.EventPhoto
 import com.example.model.EventVisibility
 import com.example.model.PhotoEvent
 import com.example.model.UiState
+import com.example.ui.components.AuroraGlowBackdrop
+import com.example.ui.components.AuroraMood
 import com.example.ui.components.LuminaPhotoImage
+import com.example.ui.theme.LuminaLavenderText
 import com.example.ui.theme.LuminaVioletAccent
 import com.example.viewmodel.UploadProgressState
 
@@ -101,7 +105,6 @@ fun StudioScreen(
     onDeletePhoto: (event: PhotoEvent, photo: EventPhoto) -> Unit,
     onDeleteEvent: (event: PhotoEvent) -> Unit
 ) {
-    val context = LocalContext.current
     var showCreateDialog by remember { mutableStateOf(false) }
     var qrEvent by remember { mutableStateOf<PhotoEvent?>(null) }
     var settingsEvent by remember { mutableStateOf<PhotoEvent?>(null) }
@@ -161,7 +164,7 @@ fun StudioScreen(
     val events = (organizerEventsState as? UiState.Success)?.data.orEmpty()
     val totalPhotos = events.sumOf { it.photoCount }
     val totalFaces = events.sumOf { it.facesDetectedCount }
-    val totalScans = events.sumOf { it.matchRequestsCount }
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -171,41 +174,53 @@ fun StudioScreen(
                 shape = CircleShape,
                 containerColor = LuminaVioletAccent,
                 contentColor = Color.White,
-                modifier = Modifier.testTag("studio_create_event_fab")
+                modifier = Modifier
+                    .padding(bottom = 86.dp)
+                    .testTag("studio_create_event_fab")
             ) {
-                Icon(Icons.Filled.Add, contentDescription = "Create Event")
+                Icon(Icons.Filled.Add, contentDescription = "Create Gallery")
             }
         }
-    ) { innerPadding ->
-        LazyColumn(
+    ) { _ ->
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "PHOTOGRAPHER STUDIO",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LuminaVioletAccent
-                    )
-                    Text("Manage Galleries", style = MaterialTheme.typography.headlineLarge)
-                }
-            }
+            AuroraGlowBackdrop(
+                mood = AuroraMood.PURPLE,
+                isDarkTheme = isDarkTheme,
+                glowHeight = 300.dp,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
 
-            // Analytics Summary Row
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 110.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "HOST STUDIO",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LuminaLavenderText
+                        )
+                        Text("My Created Galleries", style = MaterialTheme.typography.headlineLarge)
+                    }
+                }
+
+            // Clean 3-Metric Summary Row
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    StudioMetricCard("Events", events.size.toString(), Modifier.weight(1f))
+                    StudioMetricCard("Galleries", events.size.toString(), Modifier.weight(1f))
                     StudioMetricCard("Photos", totalPhotos.toString(), Modifier.weight(1f))
                     StudioMetricCard("Faces", totalFaces.toString(), Modifier.weight(1f))
-                    StudioMetricCard("Scans", totalScans.toString(), Modifier.weight(1f))
                 }
             }
 
@@ -308,9 +323,9 @@ fun StudioScreen(
                                             )
                                         }
                                     }
-                                    Text("Create Your First Event Gallery", style = MaterialTheme.typography.titleLarge)
+                                    Text("Create Your First Gallery", style = MaterialTheme.typography.titleLarge)
                                     Text(
-                                        text = "Upload batches of event photos, auto-index every face, and share a printable QR code.",
+                                        text = "Upload event photos and share an invite code or QR so guests can find their shots.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
@@ -324,7 +339,7 @@ fun StudioScreen(
                                         ),
                                         modifier = Modifier.height(48.dp)
                                     ) {
-                                        Text("Create Event")
+                                        Text("Create Gallery")
                                     }
                                 }
                             }
@@ -352,6 +367,7 @@ fun StudioScreen(
                 }
             }
             item { Spacer(Modifier.height(72.dp)) }
+        }
         }
     }
 }
@@ -410,7 +426,7 @@ private fun StudioEventCard(
                     drawableKey = event.coverKey.ifBlank { "img_event_wedding" },
                     contentDescription = event.title,
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(60.dp)
                         .clip(RoundedCornerShape(16.dp)),
                     contentScale = ContentScale.Crop
                 )
@@ -422,14 +438,14 @@ private fun StudioEventCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${event.visibilityMode.label} • ${event.eventCode} • ${event.photoCount} photos • ${event.facesDetectedCount} faces",
+                        text = "${event.visibilityMode.label} • ${event.eventCode} • ${event.photoCount} photos",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            if (event.albums.isNotEmpty()) {
+            if (event.albums.size > 1) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(event.albums) { album ->
                         val selected = selectedAlbum == album
@@ -493,7 +509,7 @@ private fun StudioEventCard(
                         .height(48.dp)
                         .testTag("studio_qr_${event.id}")
                 ) {
-                    Icon(Icons.Filled.QrCode2, contentDescription = "QR", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.QrCode2, contentDescription = "Invite QR", modifier = Modifier.size(18.dp))
                 }
                 OutlinedButton(
                     onClick = onSettingsClick,
@@ -511,7 +527,7 @@ private fun StudioEventCard(
 }
 
 @Composable
-private fun CreateEventDialog(
+fun CreateEventDialog(
     onDismiss: () -> Unit,
     onCreate: (
         title: String,
@@ -526,14 +542,11 @@ private fun CreateEventDialog(
     ) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
     var date by remember { mutableStateOf("Dec 20, 2026") }
     var location by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("LUM-${(1000..9999).random()}") }
-    var visibility by remember { mutableStateOf(EventVisibility.PUBLIC) }
-    var albums by remember { mutableStateOf("Ceremony, Reception, Portraits") }
+    var visibility by remember { mutableStateOf(EventVisibility.INVITE_ONLY) }
     var allowDownloads by remember { mutableStateOf(true) }
-    var coverKey by remember { mutableStateOf("img_event_wedding") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -545,26 +558,50 @@ private fun CreateEventDialog(
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("New Event Gallery", style = MaterialTheme.typography.headlineSmall)
+                Text("Create Gallery", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    text = "Share the invite code or QR so friends can join and find their photos.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Event Name") },
+                    label = { Text("Gallery Name") },
+                    placeholder = { Text("e.g. Summer Rooftop Party") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth().testTag("create_event_title_input")
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("create_event_title_input")
                 )
-                OutlinedTextField(
-                    value = date,
-                    onValueChange = { date = it },
-                    label = { Text("Date") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = date,
+                        onValueChange = { date = it },
+                        label = { Text("Date") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it.uppercase() },
+                        label = { Text("Invite Code") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 OutlinedTextField(
                     value = location,
                     onValueChange = { location = it },
@@ -573,55 +610,23 @@ private fun CreateEventDialog(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Description") },
-                    maxLines = 3,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it.uppercase() },
-                    label = { Text("Event Share Code") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = albums,
-                    onValueChange = { albums = it },
-                    label = { Text("Albums (comma separated)") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
 
-                Text("Visibility", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EventVisibility.entries.forEach { vis ->
-                        FilterChip(
-                            selected = visibility == vis,
-                            onClick = { visibility = vis },
-                            label = { Text(vis.label) }
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Who can join?", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        EventVisibility.entries.forEach { vis ->
+                            FilterChip(
+                                selected = visibility == vis,
+                                onClick = { visibility = vis },
+                                label = { Text(vis.label) }
+                            )
+                        }
                     }
-                }
-
-                Text("Cover Theme", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        "img_event_wedding" to "Wedding",
-                        "img_event_concert" to "Concert",
-                        "img_event_gala" to "Gala"
-                    ).forEach { (key, label) ->
-                        FilterChip(
-                            selected = coverKey == key,
-                            onClick = { coverKey = key },
-                            label = { Text(label) }
-                        )
-                    }
+                    Text(
+                        text = visibility.subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 Row(
@@ -629,7 +634,7 @@ private fun CreateEventDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Allow visitor downloads", style = MaterialTheme.typography.titleMedium)
+                    Text("Allow guest downloads", style = MaterialTheme.typography.titleMedium)
                     Switch(checked = allowDownloads, onCheckedChange = { allowDownloads = it })
                 }
 
@@ -642,11 +647,23 @@ private fun CreateEventDialog(
                     Button(
                         onClick = {
                             onCreate(
-                                title, description, date, location, code,
-                                visibility, albums, allowDownloads, coverKey
+                                title,
+                                "",
+                                date,
+                                location,
+                                code,
+                                visibility,
+                                "Highlights, Portraits",
+                                allowDownloads,
+                                "img_event_gala"
                             )
                         },
+                        enabled = title.isNotBlank(),
                         shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier.testTag("create_event_confirm_button")
                     ) {
                         Text("Create")
@@ -675,7 +692,7 @@ private fun EventPermissionsDialog(
             title = { Text("Delete ${event.title}?") },
             text = { Text("This deletes the gallery and all indexed photo records permanently.") },
             confirmButton = {
-                Button(onClick = onDelete, shape = CircleShape) { Text("Delete Event") }
+                Button(onClick = onDelete, shape = CircleShape) { Text("Delete Gallery") }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
@@ -694,7 +711,7 @@ private fun EventPermissionsDialog(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Gallery Permissions", style = MaterialTheme.typography.headlineSmall)
+                Text("Gallery Settings", style = MaterialTheme.typography.headlineSmall)
                 Text(event.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     EventVisibility.entries.forEach { vis ->
@@ -726,7 +743,7 @@ private fun EventPermissionsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     TextButton(onClick = { confirmDelete = true }) {
-                        Text("Delete Event", color = MaterialTheme.colorScheme.error)
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
                     }
                     Row {
                         TextButton(onClick = onDismiss) { Text("Cancel") }
@@ -804,7 +821,8 @@ private fun ManageEventPhotosDialog(
                                 )
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.90f),
+                                    color = Color(0xD8141418),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
                                         .padding(6.dp)
@@ -815,14 +833,15 @@ private fun ManageEventPhotosDialog(
                                         Icon(
                                             Icons.Filled.Delete,
                                             contentDescription = "Delete photo",
-                                            tint = Color(0xFF1A1A1E),
+                                            tint = Color.White,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color.White.copy(alpha = 0.90f),
+                                    color = Color(0xD8141418),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(6.dp)
@@ -831,9 +850,9 @@ private fun ManageEventPhotosDialog(
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Filled.Face, contentDescription = null, tint = Color(0xFF1A1A1E), modifier = Modifier.size(12.dp))
+                                        Icon(Icons.Filled.Face, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("${photo.faceCount}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF1A1A1E))
+                                        Text("${photo.faceCount}", style = MaterialTheme.typography.labelSmall, color = Color.White)
                                     }
                                 }
                             }

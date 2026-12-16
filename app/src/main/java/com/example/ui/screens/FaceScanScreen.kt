@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -71,6 +72,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +83,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.model.PhotoEvent
 import com.example.model.UserProfile
+import com.example.ui.components.AuroraGlowBackdrop
+import com.example.ui.components.AuroraMood
+import com.example.ui.theme.LuminaLavenderText
 import com.example.ui.theme.LuminaSuccess
 import com.example.ui.theme.LuminaVioletAccent
 import com.example.util.ImageStorageUtils
@@ -151,23 +156,37 @@ fun FaceScanScreen(
         }
     }
 
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
     // Explicit Biometric Consent Gate
     if (userProfile?.biometricConsentGranted != true) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth()
+            AuroraGlowBackdrop(
+                mood = AuroraMood.COBALT,
+                isDarkTheme = isDarkTheme,
+                glowHeight = 320.dp,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
+                    .padding(bottom = 104.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                 Column(
                     modifier = Modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -236,28 +255,42 @@ fun FaceScanScreen(
                     ) {
                         Text("I Consent & Continue", fontWeight = FontWeight.SemiBold)
                     }
+                    }
                 }
             }
         }
         return
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = "AI FACE MATCHING",
-                style = MaterialTheme.typography.labelSmall,
-                color = LuminaVioletAccent
-            )
-            Text("Face Scanner", style = MaterialTheme.typography.headlineLarge)
-        }
+        AuroraGlowBackdrop(
+            mood = AuroraMood.COBALT,
+            isDarkTheme = isDarkTheme,
+            glowHeight = 320.dp,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .padding(bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "AI FACE MATCHING",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = LuminaLavenderText
+                )
+                Text("Face Scanner", style = MaterialTheme.typography.headlineLarge)
+            }
 
         // Event Target Selector Pill Row
         if (events.isNotEmpty()) {
@@ -684,6 +717,7 @@ fun FaceScanScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
         }
     }
 }

@@ -346,3 +346,81 @@ test("Same-batch seeding of event, invite, and initial photo succeeds and handle
   );
 });
 
+test("Invite-only gallery unlock via code grants access to pre-uploaded photos", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlieDb = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const now = new Date(Date.now() - 3000);
+  const eventId = "evt_invite_only_1";
+
+  await assertSucceeds(
+    aliceDb.collection("events").doc(eventId).set({
+      organizerId: ALICE_UID,
+      organizerName: "Alice Rivera",
+      title: "Secret Rooftop Party",
+      eventDate: "Dec 20, 2026",
+      eventCode: "INV-7777",
+      visibility: "invite_only",
+      coverKey: "img_event_gala",
+      albums: ["Highlights"],
+      photoCount: 1,
+      facesDetectedCount: 2,
+      matchRequestsCount: 0,
+      allowDownloads: true,
+      allowedUids: [ALICE_UID],
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("event_invites").doc("INV-7777").set({
+      eventId,
+      organizerId: ALICE_UID,
+      eventTitle: "Secret Rooftop Party",
+      visibility: "invite_only",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Photo uploaded BEFORE Bob joins (only ALICE_UID in photo.allowedUids)
+  await assertSucceeds(
+    aliceDb.collection("events").doc(eventId).collection("photos").doc("p_before_join").set({
+      eventId,
+      organizerId: ALICE_UID,
+      visibility: "invite_only",
+      allowedUids: [ALICE_UID],
+      albumName: "Highlights",
+      processingStatus: "indexed",
+      faceCount: 2,
+      aiSceneTags: ["party"],
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Charlie (not joined) cannot list photos in invite_only gallery
+  await assertFails(
+    charlieDb.collection("events").doc(eventId).collection("photos").where("eventId", "==", eventId).get()
+  );
+
+  // Bob looks up INV-7777 and unlocks by adding himself to event.allowedUids
+  await assertSucceeds(bobDb.collection("event_invites").doc("INV-7777").get());
+  await assertSucceeds(
+    bobDb.collection("events").doc(eventId).update({
+      allowedUids: [ALICE_UID, BOB_UID],
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Now Bob CAN list all photos in the gallery, even though p_before_join was uploaded before Bob joined
+  const snap = await assertSucceeds(
+    bobDb.collection("events").doc(eventId).collection("photos").where("eventId", "==", eventId).get()
+  );
+  if (snap.size !== 1) {
+    throw new Error(`Expected 1 photo for joined guest, got ${snap.size}`);
+  }
+});
+
+

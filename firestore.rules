@@ -231,13 +231,15 @@ service cloud.firestore {
           resource == null ||
           existing().visibility in ['public', 'invite_only'] ||
           existing().organizerId == request.auth.uid ||
-          request.auth.uid in existing().allowedUids
+          request.auth.uid in existing().allowedUids ||
+          request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)).data.allowedUids
         );
 
         allow list: if isSignedIn() && (
           existing().visibility == 'public' ||
           existing().organizerId == request.auth.uid ||
-          request.auth.uid in existing().allowedUids
+          request.auth.uid in existing().allowedUids ||
+          request.auth.uid in get(/databases/$(database)/documents/events/$(eventId)).data.allowedUids
         );
 
         allow create: if isSignedIn() &&

@@ -3,9 +3,9 @@ package com.example.ui
 import android.app.Application
 import android.content.Intent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,8 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -145,11 +145,9 @@ fun LuminaAppRoot(launchIntent: Intent?) {
         }
     }
 
-    // Light editorial look by default to match reference image, while keeping dark mode switchable inside app
-    val systemDark = isSystemInDarkTheme()
-
+    // Dark OLED aurora theme by default to match reference image, switchable via quick menu
     if (showSplash) {
-        LuminaTheme(darkTheme = false) {
+        LuminaTheme(darkTheme = true) {
             SplashScreen(onFinished = { showSplash = false })
         }
         return
@@ -157,7 +155,7 @@ fun LuminaAppRoot(launchIntent: Intent?) {
 
     val user = currentUser
     if (user == null) {
-        LuminaTheme(darkTheme = false) {
+        LuminaTheme(darkTheme = true) {
             AuthScreen(
                 onAuthSuccess = { currentUser = Firebase.auth.currentUser }
             )
@@ -184,7 +182,7 @@ fun LuminaAppRoot(launchIntent: Intent?) {
             )
 
             val darkOverride by viewModel.darkThemeOverride.collectAsStateWithLifecycle()
-            val useDarkTheme = darkOverride ?: systemDark
+            val useDarkTheme = darkOverride ?: true
 
             LuminaTheme(darkTheme = useDarkTheme) {
                 LuminaAuthenticatedShell(
@@ -259,8 +257,13 @@ private fun LuminaAuthenticatedShell(
 
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.navigationBarsPadding()
+                )
+            },
             bottomBar = {
                 if (showTopLevelNav && !useNavigationRail) {
                     FloatingCapsuleBottomNav(
@@ -286,15 +289,14 @@ private fun LuminaAuthenticatedShell(
                     )
                 }
             }
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
+        ) { _ ->
+            Row(modifier = Modifier.fillMaxSize()) {
                 if (showTopLevelNav && useNavigationRail) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
                     ) {
                         TOP_DESTINATIONS.forEach { item ->
                             val selected = when (item.route) {
@@ -335,11 +337,11 @@ private fun LuminaAuthenticatedShell(
                     ) {
                         composable<HomeRoute> {
                             HomeScreen(
+                                currentUserId = viewModel.currentUserId,
                                 userName = viewModel.currentUserName,
                                 isDarkTheme = isDarkTheme,
-                                publicEventsState = publicEventsState,
+                                organizerEventsState = organizerEventsState,
                                 unlockedEventsState = unlockedEventsState,
-                                recentEventsState = recentEventsState,
                                 onToggleTheme = { viewModel.toggleTheme(isDarkTheme) },
                                 onOpenPrivacySettings = { navController.navigate(PrivacySettingsRoute) },
                                 onOpenQrScanner = { navController.navigate(QrScannerRoute) },
@@ -347,12 +349,8 @@ private fun LuminaAuthenticatedShell(
                                     viewModel.resetFaceScanState()
                                     navController.navigate(FaceScanRoute(eventId))
                                 },
-                                onOpenEventDetail = { eventId ->
-                                    viewModel.selectEvent(eventId)
-                                    navController.navigate(EventDetailRoute(eventId))
-                                },
-                                onOpenMyPhotos = {
-                                    navController.navigate(MyPhotosRoute) {
+                                onOpenStudio = {
+                                    navController.navigate(StudioRoute) {
                                         popUpTo(navController.graph.findStartDestination().id) {
                                             saveState = true
                                         }
@@ -360,9 +358,20 @@ private fun LuminaAuthenticatedShell(
                                         restoreState = true
                                     }
                                 },
+                                onOpenEventDetail = { eventId ->
+                                    viewModel.selectEvent(eventId)
+                                    navController.navigate(EventDetailRoute(eventId))
+                                },
                                 onJoinByCode = { code ->
                                     viewModel.joinEventByCode(code) { eventId ->
                                         navController.navigate(EventDetailRoute(eventId))
+                                    }
+                                },
+                                onCreateEvent = { title, desc, date, loc, code, vis, albums, dl, cover ->
+                                    viewModel.createEvent(
+                                        title, desc, date, loc, code, vis, albums, dl, cover
+                                    ) { newEventId ->
+                                        navController.navigate(EventDetailRoute(newEventId))
                                     }
                                 }
                             )
@@ -509,7 +518,8 @@ private fun FloatingCapsuleBottomNav(
         Surface(
             shape = CircleShape,
             color = dockBg,
-            shadowElevation = 12.dp,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            shadowElevation = 14.dp,
             tonalElevation = 4.dp
         ) {
             Row(

@@ -63,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -75,7 +76,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.model.NormalizedFaceBox
 import com.example.model.ScanMatchResult
 import com.example.model.UiState
+import com.example.ui.components.AuroraGlowBackdrop
+import com.example.ui.components.AuroraMood
 import com.example.ui.components.LuminaPhotoImage
+import com.example.ui.theme.LuminaLavenderText
 import com.example.ui.theme.LuminaVioletAccent
 import com.example.util.ImageStorageUtils
 import kotlin.math.roundToInt
@@ -124,32 +128,47 @@ fun MyPhotosScreen(
         )
     }
 
-    Column(
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Minimal Header Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        AuroraGlowBackdrop(
+            mood = AuroraMood.COBALT,
+            isDarkTheme = isDarkTheme,
+            glowHeight = 300.dp,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(top = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column {
-                Text(
-                    text = "MATCHED COLLECTION",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = LuminaVioletAccent
-                )
-                Text("My Photos", style = MaterialTheme.typography.headlineLarge)
-                Text(
-                    text = "${filteredMatches.size} matched photo(s)",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            // Minimal Header Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "MATCHED COLLECTION",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LuminaLavenderText
+                    )
+                    Text("My Photos", style = MaterialTheme.typography.headlineLarge)
+                    Text(
+                        text = "${filteredMatches.size} matched photo(s)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (filteredMatches.isNotEmpty()) {
                     Surface(
@@ -424,7 +443,7 @@ fun MyPhotosScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 148.dp),
                         modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(bottom = 16.dp),
+                        contentPadding = PaddingValues(bottom = 108.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -513,6 +532,7 @@ fun MyPhotosScreen(
                     }
                 }
             }
+        }
         }
     }
 }

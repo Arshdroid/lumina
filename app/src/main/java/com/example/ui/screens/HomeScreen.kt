@@ -6,9 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,29 +18,40 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowOutward
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.FaceRetouchingNatural
+import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,234 +66,405 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.model.EventVisibility
 import com.example.model.PhotoEvent
-import com.example.model.RecentEventAccess
 import com.example.model.UiState
+import com.example.ui.components.AuroraGlowBackdrop
+import com.example.ui.components.AuroraMood
+import com.example.ui.components.AuroraTopBar
+import com.example.ui.components.LuminaBrandRow
 import com.example.ui.components.LuminaPhotoImage
+import com.example.ui.theme.LuminaLavenderText
 import com.example.ui.theme.LuminaVioletAccent
-import java.util.Calendar
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    currentUserId: String,
     userName: String,
     isDarkTheme: Boolean,
-    publicEventsState: UiState<List<PhotoEvent>>,
+    organizerEventsState: UiState<List<PhotoEvent>>,
     unlockedEventsState: UiState<List<PhotoEvent>>,
-    recentEventsState: UiState<List<RecentEventAccess>>,
     onToggleTheme: () -> Unit,
     onOpenPrivacySettings: () -> Unit,
     onOpenQrScanner: () -> Unit,
     onOpenFaceScan: (String?) -> Unit,
+    onOpenStudio: () -> Unit,
     onOpenEventDetail: (String) -> Unit,
-    onOpenMyPhotos: () -> Unit,
-    onJoinByCode: (String) -> Unit
+    onJoinByCode: (String) -> Unit,
+    onCreateEvent: (
+        title: String,
+        description: String,
+        date: String,
+        location: String,
+        code: String,
+        visibility: EventVisibility,
+        albums: String,
+        allowDownloads: Boolean,
+        coverKey: String
+    ) -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedFilter by remember { mutableStateOf("All") }
+    var codeOrSearchInput by remember { mutableStateOf("") }
+    var showJoinCodeDialog by remember { mutableStateOf(false) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var showQuickMenuSheet by remember { mutableStateOf(false) }
+    var qrPreviewEvent by remember { mutableStateOf<PhotoEvent?>(null) }
 
-    val publicEvents = (publicEventsState as? UiState.Success)?.data.orEmpty()
+    val organizerEvents = (organizerEventsState as? UiState.Success)?.data.orEmpty()
     val unlockedEvents = (unlockedEventsState as? UiState.Success)?.data.orEmpty()
-    val combinedEvents = remember(publicEvents, unlockedEvents) {
-        (unlockedEvents + publicEvents).distinctBy { it.id }
+    val myGalleries = remember(organizerEvents, unlockedEvents) {
+        (organizerEvents + unlockedEvents).distinctBy { it.id }
     }
-    val filteredEvents = remember(combinedEvents, searchQuery, selectedFilter) {
-        val q = searchQuery.trim().lowercase()
-        combinedEvents
-            .filter { ev ->
-                when (selectedFilter) {
-                    "Public" -> ev.visibilityMode == EventVisibility.PUBLIC
-                    "Unlocked" -> ev.visibilityMode != EventVisibility.PUBLIC
-                    else -> true
-                }
-            }
-            .filter { ev ->
-                q.isBlank() ||
-                    ev.title.lowercase().contains(q) ||
-                    ev.location.lowercase().contains(q) ||
-                    ev.eventCode.lowercase().contains(q) ||
-                    ev.organizerName.lowercase().contains(q)
-            }
-    }
-    val recentEvents = (recentEventsState as? UiState.Success)?.data.orEmpty()
-
-    val greeting = remember {
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        when {
-            hour < 12 -> "Good Morning,"
-            hour < 17 -> "Good Afternoon,"
-            else -> "Good Evening,"
+    val filteredGalleries = remember(myGalleries, codeOrSearchInput) {
+        val q = codeOrSearchInput.trim().lowercase()
+        if (q.isBlank()) myGalleries
+        else myGalleries.filter {
+            it.title.lowercase().contains(q) ||
+                it.eventCode.lowercase().contains(q) ||
+                it.location.lowercase().contains(q)
         }
     }
-    val initials = remember(userName) {
-        userName.trim().split(" ")
-            .filter { it.isNotBlank() }
-            .take(2)
-            .joinToString("") { it.first().uppercaseChar().toString() }
-            .ifBlank { "L" }
+
+    val isLoading = organizerEventsState is UiState.Loading && unlockedEventsState is UiState.Loading
+    val firstName = remember(userName) {
+        userName.trim().split(" ").firstOrNull { it.isNotBlank() } ?: "there"
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        // Minimal Reference-Style Header Bar + Hairline Divider
-        item {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(42.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = initials,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                            }
-                        }
-                        Column {
-                            Text(
-                                text = greeting,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = userName.ifBlank { "Lumina Guest" },
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            IconButton(
-                                onClick = onToggleTheme,
-                                modifier = Modifier.testTag("theme_toggle_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
-                                    contentDescription = "Toggle theme",
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.size(44.dp)
-                        ) {
-                            IconButton(
-                                onClick = onOpenPrivacySettings,
-                                modifier = Modifier.testTag("privacy_settings_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.Shield,
-                                    contentDescription = "Privacy & Biometrics",
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                HorizontalDivider(
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)
-                )
-            }
-        }
-
-        // Centered Editorial AI Prompt Hero ("Find your photos?" + Pill Bar + Suggestion Pills)
-        item {
+    if (showQuickMenuSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showQuickMenuSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .padding(top = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Find your photos?",
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center
+                LuminaBrandRow(
+                    label = "Lumina Menu",
+                    modifier = Modifier.padding(bottom = 6.dp)
                 )
-                Text(
-                    text = "Our AI face scanner locates every moment you appear in—faster and easier than ever.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                QuickMenuRow(
+                    icon = Icons.Filled.FaceRetouchingNatural,
+                    title = "Scan My Face",
+                    subtitle = "Find every event photo you appear in",
+                    onClick = {
+                        showQuickMenuSheet = false
+                        onOpenFaceScan(myGalleries.firstOrNull()?.id)
+                    }
                 )
+                QuickMenuRow(
+                    icon = Icons.Filled.QrCodeScanner,
+                    title = "Scan Event QR",
+                    subtitle = "Unlock a gallery with camera",
+                    onClick = {
+                        showQuickMenuSheet = false
+                        onOpenQrScanner()
+                    }
+                )
+                QuickMenuRow(
+                    icon = Icons.Filled.Key,
+                    title = "Enter Invite Code",
+                    subtitle = "Join a private or invite-only gallery",
+                    onClick = {
+                        showQuickMenuSheet = false
+                        showJoinCodeDialog = true
+                    }
+                )
+                QuickMenuRow(
+                    icon = Icons.Filled.Add,
+                    title = "Create Gallery",
+                    subtitle = "Host photos and share an invite QR",
+                    onClick = {
+                        showQuickMenuSheet = false
+                        showCreateDialog = true
+                    }
+                )
+                QuickMenuRow(
+                    icon = Icons.Filled.Shield,
+                    title = "Privacy & Biometrics",
+                    subtitle = "Match threshold, auto-delete selfie, account",
+                    onClick = {
+                        showQuickMenuSheet = false
+                        onOpenPrivacySettings()
+                    }
+                )
+                QuickMenuRow(
+                    icon = if (isDarkTheme) Icons.Filled.LightMode else Icons.Filled.DarkMode,
+                    title = if (isDarkTheme) "Switch to Light Mode" else "Switch to Dark Aurora",
+                    subtitle = "Adjust visual appearance",
+                    testTag = "theme_toggle_button",
+                    onClick = {
+                        showQuickMenuSheet = false
+                        onToggleTheme()
+                    }
+                )
+            }
+        }
+    }
 
-                Spacer(Modifier.height(4.dp))
+    if (showJoinCodeDialog) {
+        JoinByInviteCodeDialog(
+            onDismiss = { showJoinCodeDialog = false },
+            onJoin = { code ->
+                showJoinCodeDialog = false
+                onJoinByCode(code)
+            }
+        )
+    }
 
-                // Signature Capsule Search & AI Face Scan Trigger Bar
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    shadowElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth()
+    if (showCreateDialog) {
+        CreateEventDialog(
+            onDismiss = { showCreateDialog = false },
+            onCreate = { title, desc, date, loc, code, vis, albums, dl, cover ->
+                showCreateDialog = false
+                onCreateEvent(title, desc, date, loc, code, vis, albums, dl, cover)
+            }
+        )
+    }
+
+    qrPreviewEvent?.let { ev ->
+        EventQrCodeDialog(event = ev, onDismiss = { qrPreviewEvent = null })
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        // Purple top-edge aurora glow melting into pitch OLED black (reference left phone)
+        AuroraGlowBackdrop(
+            mood = AuroraMood.PURPLE,
+            isDarkTheme = isDarkTheme,
+            glowHeight = 430.dp,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 110.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            // Minimal Transparent Header over Aurora Glow (Menu left + Avatar right)
+            item {
+                AuroraTopBar(
+                    userName = userName,
+                    leadingIcon = Icons.Filled.Menu,
+                    leadingContentDescription = "Open quick menu",
+                    leadingTestTag = "home_menu_button",
+                    profileTestTag = "privacy_settings_button",
+                    isDarkTheme = isDarkTheme,
+                    onLeadingClick = { showQuickMenuSheet = true },
+                    onProfileClick = onOpenPrivacySettings
+                )
+            }
+
+            // Reference Greeting Copy: "Hello <Name>" (lavender tint) + "Ready to find your photos?"
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp)
+                        .padding(top = 6.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
+                    val nameHighlightColor = if (isDarkTheme) LuminaLavenderText else LuminaVioletAccent
+                    Text(
+                        text = buildAnnotatedString {
+                            append("Hello ")
+                            withStyle(SpanStyle(color = nameHighlightColor)) {
+                                append(firstName)
+                            }
+                            append("\nFind your photos?")
+                        },
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 31.sp,
+                            lineHeight = 38.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        color = if (isDarkTheme) Color.White else MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+
+            // Brand Row ("Lumina AI" matching "Proxima A*" placement)
+            item {
+                LuminaBrandRow(
+                    label = "Lumina AI",
+                    modifier = Modifier.padding(horizontal = 22.dp)
+                )
+            }
+
+            // Signature Asymmetric Bento Grid matching left reference screen
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Left Tall Bento Card: Scan My Face
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 6.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .weight(1.06f)
+                            .fillMaxHeight()
+                            .clickable { onOpenFaceScan(myGalleries.firstOrNull()?.id) }
+                            .testTag("home_scan_face_button")
                     ) {
-                        IconButton(
-                            onClick = onOpenQrScanner,
+                        Column(
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("home_scan_qr_button")
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.PhotoCamera,
-                                contentDescription = "Scan event QR code",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(21.dp)
+                            Text(
+                                text = "Scan my face across\nall your event\ngalleries",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                lineHeight = 22.sp
+                            )
+                            Spacer(Modifier.height(18.dp))
+                            BentoCircleBadge(
+                                icon = Icons.Filled.FaceRetouchingNatural,
+                                contentDescription = "Scan My Face"
                             )
                         }
+                    }
 
-                        Box(
+                    // Right Stacked Column: Create Gallery card + 3-icon horizontal quick bar
+                    Column(
+                        modifier = Modifier
+                            .weight(0.94f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .weight(1f)
-                                .padding(horizontal = 4.dp),
+                                .clickable { showCreateDialog = true }
+                                .testTag("pill_create_gallery")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Create a\nnew gallery",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    lineHeight = 22.sp
+                                )
+                                Spacer(Modifier.height(12.dp))
+                                BentoCircleBadge(
+                                    icon = Icons.Filled.Add,
+                                    contentDescription = "Create Gallery"
+                                )
+                            }
+                        }
+
+                        // Compact 3-Icon Quick Action Bar ([Upload/Studio | Camera/Face | QR])
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = onOpenStudio,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("home_quick_studio")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.FileUpload,
+                                        contentDescription = "Upload in Studio",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { onOpenFaceScan(myGalleries.firstOrNull()?.id) },
+                                    modifier = Modifier.minimumInteractiveComponentSize()
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CameraAlt,
+                                        contentDescription = "Camera Face Scan",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onOpenQrScanner,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("home_scan_qr_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.QrCodeScanner,
+                                        contentDescription = "Scan event QR code",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom Full-Width Dark Prompt / Invite Code Input Box
+            item {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.CenterStart
                         ) {
-                            if (searchQuery.isEmpty()) {
+                            if (codeOrSearchInput.isEmpty()) {
                                 Text(
-                                    text = "Search events or enter code...",
+                                    text = "Enter invite code or search galleries...",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -288,421 +472,471 @@ fun HomeScreen(
                                 )
                             }
                             BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
+                                value = codeOrSearchInput,
+                                onValueChange = { codeOrSearchInput = it },
                                 singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                                keyboardActions = KeyboardActions(
+                                    onGo = {
+                                        val code = codeOrSearchInput.trim()
+                                        if (code.length >= 4) {
+                                            codeOrSearchInput = ""
+                                            onJoinByCode(code)
+                                        }
+                                    }
+                                ),
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                                     color = MaterialTheme.colorScheme.onSurface
                                 ),
-                                cursorBrush = SolidColor(LuminaVioletAccent),
+                                cursorBrush = SolidColor(LuminaLavenderText),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("search_events_input")
                             )
                         }
 
-                        val trimmed = searchQuery.trim()
-                        if (trimmed.length >= 4) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .padding(end = 6.dp)
-                                    .clickable { onJoinByCode(trimmed) }
-                                    .testTag("unlock_event_code_button")
-                            ) {
-                                Text(
-                                    text = "Unlock",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
-
-                        // Glowing Electric Violet Circular Action Button -> Scan My Face
-                        Surface(
-                            shape = CircleShape,
-                            color = LuminaVioletAccent,
-                            shadowElevation = 4.dp,
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clickable { onOpenFaceScan(combinedEvents.firstOrNull()?.id) }
-                                .testTag("home_scan_face_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Filled.FaceRetouchingNatural,
-                                    contentDescription = "Scan My Face",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Quick Action & Filter Pill Chips Row matching reference image
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(vertical = 4.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    item {
-                        QuickPillChip(
-                            icon = Icons.Filled.FaceRetouchingNatural,
-                            label = "Scan My Face",
-                            selected = false,
-                            onClick = { onOpenFaceScan(combinedEvents.firstOrNull()?.id) }
-                        )
-                    }
-                    item {
-                        QuickPillChip(
-                            icon = Icons.Filled.QrCodeScanner,
-                            label = "QR Invite",
-                            selected = false,
-                            onClick = onOpenQrScanner
-                        )
-                    }
-                    item {
-                        QuickPillChip(
-                            icon = Icons.Filled.PhotoLibrary,
-                            label = "My Matches",
-                            selected = false,
-                            onClick = onOpenMyPhotos
-                        )
-                    }
-                    items(listOf("All", "Public", "Unlocked")) { filter ->
-                        QuickPillChip(
-                            icon = if (filter == "Unlocked") Icons.Filled.Lock else Icons.Filled.Public,
-                            label = filter,
-                            selected = selectedFilter == filter,
-                            onClick = { selectedFilter = filter }
-                        )
-                    }
-                }
-            }
-        }
-
-        // Recently Accessed Galleries
-        if (recentEvents.isNotEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = "Recently Accessed",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(horizontal = 20.dp)
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(horizontal = 20.dp)
-                    ) {
-                        items(recentEvents, key = { it.id }) { recent ->
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier
-                                    .width(208.dp)
-                                    .clickable { onOpenEventDetail(recent.eventId) }
-                                    .testTag("recent_event_${recent.eventId}")
-                            ) {
-                                Column {
-                                    LuminaPhotoImage(
-                                        drawableKey = recent.coverKey.ifBlank { "img_event_wedding" },
-                                        contentDescription = recent.eventTitle,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(104.dp),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(
-                                            text = recent.eventTitle,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable { showJoinCodeDialog = true }
+                                        .testTag("pill_enter_code")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Key,
+                                            contentDescription = null,
+                                            tint = LuminaLavenderText,
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Text(
-                                            text = "${recent.matchedCount} match(es) • ${recent.eventCode}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text = "Invite Code",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
+                                }
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable(onClick = onOpenQrScanner)
+                                        .testTag("pill_scan_qr")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.QrCodeScanner,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Scan QR",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+
+                            val trimmed = codeOrSearchInput.trim()
+                            if (trimmed.length >= 4) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clickable {
+                                            codeOrSearchInput = ""
+                                            onJoinByCode(trimmed)
+                                        }
+                                        .testTag("unlock_event_code_button")
+                                ) {
+                                    Text(
+                                        text = "Join",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // Featured Galleries Section Header
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (searchQuery.isBlank()) "Featured Galleries" else "Matching Galleries",
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant
+            // Your Galleries Header (only user-created & joined galleries)
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp)
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${filteredEvents.size} events",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        text = "Your Galleries",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Text(
+                            text = "${filteredGalleries.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
-        }
 
-        when (publicEventsState) {
-            is UiState.Loading -> {
+            if (isLoading) {
                 item {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(32.dp),
+                            .padding(28.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         CircularProgressIndicator(color = LuminaVioletAccent)
                     }
                 }
-            }
-            is UiState.Error -> {
+            } else if (filteredGalleries.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.10f),
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
                     ) {
-                        Text(
-                            text = publicEventsState.message,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(16.dp)
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.size(52.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.PhotoLibrary,
+                                        contentDescription = null,
+                                        tint = LuminaLavenderText,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (codeOrSearchInput.isNotBlank()) "No matching gallery"
+                                else "No galleries yet",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = if (codeOrSearchInput.isNotBlank())
+                                    "Tap Join to add yourself with an invite code, or scan a QR."
+                                else "Create your own gallery or join an event using an invite code or QR.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { showJoinCodeDialog = true },
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("empty_join_code_button")
+                                ) {
+                                    Text("Join Code")
+                                }
+                                Button(
+                                    onClick = { showCreateDialog = true },
+                                    shape = CircleShape,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("empty_create_gallery_button")
+                                ) {
+                                    Text("Create")
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(filteredGalleries, key = { it.id }) { event ->
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        CleanGalleryRowCard(
+                            event = event,
+                            isHost = event.organizerId == currentUserId,
+                            onOpen = { onOpenEventDetail(event.id) },
+                            onShowQr = { qrPreviewEvent = event }
                         )
                     }
                 }
             }
-            is UiState.Success -> {
-                if (filteredEvents.isEmpty()) {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PhotoLibrary,
-                                    contentDescription = null,
-                                    tint = LuminaVioletAccent,
-                                    modifier = Modifier.size(34.dp)
-                                )
-                                Text(
-                                    text = if (searchQuery.isNotBlank()) "No galleries match \"$searchQuery\""
-                                    else "No galleries in this filter",
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Text(
-                                    text = "Tap Unlock after typing an invite code, or scan an event QR code.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    items(filteredEvents, key = { it.id }) { event ->
-                        Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                            EventGalleryCard(
-                                event = event,
-                                onClick = { onOpenEventDetail(event.id) }
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun QuickPillChip(
+private fun BentoCircleBadge(
     icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
+    contentDescription: String
 ) {
     Surface(
         shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-        ),
-        modifier = Modifier
-            .height(38.dp)
-            .clickable(onClick = onClick)
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.size(38.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
             )
         }
     }
 }
 
 @Composable
-fun EventGalleryCard(
-    event: PhotoEvent,
+private fun QuickMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    testTag: String? = null,
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            BentoCircleBadge(icon = icon, contentDescription = title)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CleanGalleryRowCard(
+    event: PhotoEvent,
+    isHost: Boolean,
+    onOpen: () -> Unit,
+    onShowQr: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
             .testTag("event_card_${event.id}")
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Box(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            LuminaPhotoImage(
+                drawableKey = event.coverKey.ifBlank { "img_event_gala" },
+                contentDescription = event.title,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(176.dp)
-                    .clip(RoundedCornerShape(18.dp))
+                    .size(68.dp)
+                    .clip(RoundedCornerShape(16.dp)),
+                contentScale = ContentScale.Crop
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                LuminaPhotoImage(
-                    drawableKey = event.coverKey.ifBlank { "img_event_wedding" },
-                    contentDescription = event.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
                 Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.92f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (event.visibilityMode == EventVisibility.PUBLIC)
-                                    Icons.Filled.Public else Icons.Filled.Lock,
-                                contentDescription = null,
-                                tint = Color(0xFF1A1A1E),
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text(
-                                text = event.visibilityMode.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xFF1A1A1E)
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = LuminaVioletAccent
+                        color = if (isHost) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
-                            text = event.eventCode,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            text = if (isHost) "Host" else "Joined",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isHost) LuminaLavenderText else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     Text(
-                        text = event.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        text = event.eventCode,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.ArrowOutward,
-                                contentDescription = "Open gallery",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
                 }
+
                 Text(
-                    text = "${event.eventDate}${if (event.location.isNotBlank()) " • ${event.location}" else ""}",
+                    text = event.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Text(
+                    text = "${event.photoCount} photos • ${event.eventDate}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(
+                    onClick = onShowQr,
+                    modifier = Modifier.minimumInteractiveComponentSize()
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.QrCode2,
+                        contentDescription = "Share QR",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.ArrowOutward,
+                            contentDescription = "Open gallery",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JoinByInviteCodeDialog(
+    onDismiss: () -> Unit,
+    onJoin: (String) -> Unit
+) {
+    var code by remember { mutableStateOf("") }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("Join with Invite Code", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    text = "${event.photoCount} photos • ${event.facesDetectedCount} faces indexed",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = LuminaVioletAccent
+                    text = "Enter the gallery code shared by the event host to unlock and access all photos.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.uppercase() },
+                    label = { Text("Invite Code") },
+                    placeholder = { Text("e.g. LUM-4829") },
+                    singleLine = true,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dialog_invite_code_input")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = { onJoin(code) },
+                        enabled = code.trim().length >= 4,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.testTag("dialog_join_confirm_button")
+                    ) {
+                        Text("Join Gallery")
+                    }
+                }
             }
         }
     }

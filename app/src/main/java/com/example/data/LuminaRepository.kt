@@ -205,12 +205,12 @@ class LuminaRepository(
         val uid = requireUserId()
         val path = "events/$eventId/photos"
         val collectionRef = db.collection("events").document(eventId).collection("photos")
-        // Query MUST align 1:1 with firestore.rules allow list branches
+        // Query aligns with firestore.rules allow list branches (including parent allowedUids membership)
         val alignedQuery = when {
             organizerId == uid -> collectionRef.whereEqualTo("organizerId", uid)
             visibility == EventVisibility.PUBLIC.wireValue ->
                 collectionRef.whereEqualTo("visibility", EventVisibility.PUBLIC.wireValue)
-            else -> collectionRef.whereArrayContains("allowedUids", uid)
+            else -> collectionRef.whereEqualTo("eventId", eventId)
         }
         emitAll(
             alignedQuery
@@ -232,7 +232,7 @@ class LuminaRepository(
                 event.organizerId == uid -> collectionRef.whereEqualTo("organizerId", uid)
                 event.visibility == EventVisibility.PUBLIC.wireValue ->
                     collectionRef.whereEqualTo("visibility", EventVisibility.PUBLIC.wireValue)
-                else -> collectionRef.whereArrayContains("allowedUids", uid)
+                else -> collectionRef.whereEqualTo("eventId", event.id)
             }
             val snap = alignedQuery.get().await()
             val list = snap.toObjects(EventPhoto::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -278,6 +278,10 @@ class LuminaRepository(
             val cleanCode = eventCode.trim().uppercase().replace(Regex("[^A-Z0-9\\-]"), "")
                 .take(16)
                 .let { if (it.length < 4) "LUM-${(1000..9999).random()}" else it }
+            val existingInvite = db.collection("event_invites").document(cleanCode).get().await()
+            if (existingInvite.exists()) {
+                return Result.failure(IllegalStateException("Invite code $cleanCode is already in use. Please choose another code."))
+            }
             val eventRef = db.collection("events").document()
             val cleanAlbums = albums.map { it.trim() }.filter { it.isNotBlank() }.distinct().take(20)
                 .ifEmpty { listOf("Highlights") }
@@ -665,132 +669,40 @@ class LuminaRepository(
         }
     }
 
-    suspend fun seedSampleGalleriesIfEmpty(userId: String, organizerName: String): Result<Unit> {
-        return try {
+    suspend fun cleanupLegacyDemoGalleries(userId: String) {
+        try {
             val uid = requireUserId()
             check(uid == userId)
-            val existing = db.collection("events")
-                .whereEqualTo("visibility", EventVisibility.PUBLIC.wireValue)
-                .limit(1)
-                .get()
-                .await()
-            if (!existing.isEmpty) return Result.success(Unit)
-
-            data class SeedSpec(
-                val id: String,
-                val code: String,
-                val title: String,
-                val desc: String,
-                val date: String,
-                val location: String,
-                val coverKey: String,
-                val albums: List<String>,
-                val photoCaption: String,
-                val faceCount: Long,
-                val tags: List<String>,
-                val faceSummary: String
+            val legacyIds = listOf(
+                "evt_seed_wedding" to "LUM-2026",
+                "evt_seed_concert" to "FEST-88",
+                "evt_seed_gala" to "GALA-24"
             )
-
-            val seeds = listOf(
-                SeedSpec(
-                    id = "evt_seed_wedding",
-                    code = "LUM-2026",
-                    title = "Twilight Garden Wedding",
-                    desc = "Evening vows and courtyard champagne reception under warm bistro lights.",
-                    date = "Dec 12, 2026",
-                    location = "Meadowood Estate, Napa",
-                    coverKey = "img_event_wedding",
-                    albums = listOf("Ceremony", "Reception", "Portraits"),
-                    photoCaption = "Champagne toast beneath the garden string lights",
-                    faceCount = 6L,
-                    tags = listOf("wedding", "reception", "toast", "evening"),
-                    faceSummary = "Six guests smiling and raising champagne glasses at twilight."
-                ),
-                SeedSpec(
-                    id = "evt_seed_concert",
-                    code = "FEST-88",
-                    title = "Midnight Indie Stage",
-                    desc = "Live festival headline set with golden spotlights and front-row crowd moments.",
-                    date = "Dec 08, 2026",
-                    location = "Greek Theatre, Berkeley",
-                    coverKey = "img_event_concert",
-                    albums = listOf("Main Stage", "Crowd", "Backstage"),
-                    photoCaption = "Encore under coral and amber stage spotlights",
-                    faceCount = 8L,
-                    tags = listOf("concert", "festival", "live music", "crowd"),
-                    faceSummary = "Performers on stage and cheering attendees in the front rows."
-                ),
-                SeedSpec(
-                    id = "evt_seed_gala",
-                    code = "GALA-24",
-                    title = "Modern Art Evening Gala",
-                    desc = "Architectural pavilion preview night with collectors, artists, and candid portraits.",
-                    date = "Nov 29, 2026",
-                    location = "SFMOMA Atrium",
-                    coverKey = "img_event_gala",
-                    albums = listOf("Exhibition", "Cocktail Hour"),
-                    photoCaption = "Gallery conversation beside bronze sculpture",
-                    faceCount = 5L,
-                    tags = listOf("gala", "art", "evening", "portraits"),
-                    faceSummary = "Well-dressed attendees conversing and smiling in warm gallery light."
-                )
-            )
-
             val batch = db.batch()
-            seeds.forEach { seed ->
-                val eventRef = db.collection("events").document(seed.id)
-                val event = PhotoEvent(
-                    organizerId = uid,
-                    organizerName = organizerName.ifBlank { "Lumina Studio" }.take(80),
-                    title = seed.title,
-                    description = seed.desc,
-                    eventDate = seed.date,
-                    location = seed.location,
-                    eventCode = seed.code,
-                    visibility = EventVisibility.PUBLIC.wireValue,
-                    coverKey = seed.coverKey,
-                    albums = seed.albums,
-                    photoCount = 1L,
-                    facesDetectedCount = seed.faceCount,
-                    matchRequestsCount = 0L,
-                    allowDownloads = true,
-                    allowedUids = listOf(uid)
-                )
-                batch.set(eventRef, event.toCreateMap())
-
-                val invitePayload = mapOf(
-                    "eventId" to seed.id,
-                    "organizerId" to uid,
-                    "eventTitle" to seed.title,
-                    "visibility" to EventVisibility.PUBLIC.wireValue,
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-                batch.set(db.collection("event_invites").document(seed.code), invitePayload)
-
-                val photoRef = eventRef.collection("photos").document("seed_photo_1")
-                val photo = EventPhoto(
-                    eventId = seed.id,
-                    organizerId = uid,
-                    visibility = EventVisibility.PUBLIC.wireValue,
-                    allowedUids = listOf(uid),
-                    albumName = seed.albums.first(),
-                    caption = seed.photoCaption,
-                    drawableKey = seed.coverKey,
-                    processingStatus = ProcessingStatus.INDEXED.wireValue,
-                    faceCount = seed.faceCount,
-                    aiSceneTags = seed.tags,
-                    aiFaceSummary = seed.faceSummary
-                )
-                batch.set(photoRef, photo.toCreateMap())
+            var hasDeletes = false
+            for ((eventId, inviteCode) in legacyIds) {
+                val eventRef = db.collection("events").document(eventId)
+                val snap = runCatching { eventRef.get().await() }.getOrNull()
+                if (snap != null && snap.exists() && snap.getString("organizerId") == uid) {
+                    batch.delete(eventRef.collection("photos").document("seed_photo_1"))
+                    batch.delete(db.collection("event_invites").document(inviteCode))
+                    batch.delete(eventRef)
+                    hasDeletes = true
+                }
+                val recentRef = db.collection("users").document(uid).collection("recent_events").document(eventId)
+                val recentSnap = runCatching { recentRef.get().await() }.getOrNull()
+                if (recentSnap != null && recentSnap.exists()) {
+                    batch.delete(recentRef)
+                    hasDeletes = true
+                }
             }
-            batch.commit().await()
-            Result.success(Unit)
+            if (hasDeletes) {
+                batch.commit().await()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.WRITE, "events")
-            Result.failure(e)
+            Log.w("LuminaRepo", "Legacy demo gallery cleanup skipped: ${e.message}")
         }
     }
 }
